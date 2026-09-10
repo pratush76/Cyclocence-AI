@@ -1,0 +1,1031 @@
+[
+  {
+    "id": "TC001",
+    "title": "View the main cyclone dashboard and open the live map",
+    "description": "This verifies that a public user can review the dashboard summary and navigate from the homepage to the live satellite map.",
+    "category": "Dashboard Overview",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the live dashboard summary is displayed"
+      },
+      {
+        "type": "action",
+        "description": "Click the hero link to view the live satellite map"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the live satellite map page is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC002",
+    "title": "Review the public cyclone status dashboard",
+    "description": "A public user can open the homepage and see the main cyclone status summary with current live indicators and navigation to the key tracking views.",
+    "category": "Active Systems Prediction and Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the live dashboard summary is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the primary navigation to the live tracking views is available"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC003",
+    "title": "Review the main cyclone dashboard and open live tracking",
+    "description": "A public user can review the homepage dashboard status and navigate to the live satellite map from the primary call to action.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Scroll to the main dashboard content"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the live status dashboard is displayed"
+      },
+      {
+        "type": "action",
+        "description": "Click the link to open live tracking"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the live satellite map page is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC004",
+    "title": "View the main cyclone dashboard and open cyclone tracking",
+    "description": "This verifies that a public user can review the dashboard summary and navigate from the homepage to active cyclone tracking.",
+    "category": "Dashboard Overview",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the live dashboard summary is displayed"
+      },
+      {
+        "type": "action",
+        "description": "Click the hero link to track cyclones"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the active cyclone tracking page is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC005",
+    "title": "Open live satellite tracking from the homepage",
+    "description": "A public user can start from the homepage and reach the live satellite map through the dashboard hero navigation.",
+    "category": "Active Systems Prediction and Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Click the link to view live satellite tracking"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the live map tracking view is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC006",
+    "title": "Open cyclone tracking from the homepage",
+    "description": "A public user can start the active system analysis journey from the homepage and reach the cyclone tracking page.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Scroll to the main dashboard content"
+      },
+      {
+        "type": "action",
+        "description": "Click the link to track a cyclone"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the active cyclone tracking page is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC007",
+    "title": "Browse the live map and inspect a cyclone",
+    "description": "This verifies that a user can zoom the live map, open the cyclone details sidebar, and view the cyclone telemetry.",
+    "category": "Live Satellite Map Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /live-map"
+      },
+      {
+        "type": "action",
+        "description": "Zoom in on the satellite map"
+      },
+      {
+        "type": "action",
+        "description": "Select the animated cyclone marker"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cyclone details sidebar is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify cyclone telemetry details are displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC008",
+    "title": "Review regional alerts and safety directives",
+    "description": "A coastal resident can open the alerts page and read the current regional severity information with the related safety directives.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /alerts"
+      },
+      {
+        "type": "action",
+        "description": "Scroll through the regional warning sections"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify regional severity information is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify safety directives are displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC009",
+    "title": "Read current regional alerts and safety directives",
+    "description": "This verifies that a user can open the alerts page and review the active regional warnings and directives.",
+    "category": "Regional Alerts",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /alerts"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify current regional alerts are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify safety directives are displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC010",
+    "title": "Analyze the active cyclone and expand its forecast details",
+    "description": "This verifies that a user can open the active system details on the tracking page and review the prediction view for the featured cyclone.",
+    "category": "Track Cyclone",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /track-cyclone"
+      },
+      {
+        "type": "action",
+        "description": "Expand the featured active cyclone system"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cyclone detail panel is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the intensity prediction information is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC011",
+    "title": "Expand and collapse the active cyclone details",
+    "description": "A user can open the INVEST 92B system details, review the intensity prediction content, and collapse the panel again.",
+    "category": "Active Systems Prediction and Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /track-cyclone"
+      },
+      {
+        "type": "action",
+        "description": "Click the INVEST 92B system card"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the intensity prediction models content is displayed"
+      },
+      {
+        "type": "action",
+        "description": "Click the INVEST 92B system card again"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the expanded system details are hidden"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC012",
+    "title": "Inspect live cyclone details on the satellite map",
+    "description": "A user can open the live map, inspect the cyclone details sidebar, and confirm the tracked storm information is visible.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /live-map"
+      },
+      {
+        "type": "action",
+        "description": "Open the cyclone details sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cyclone details sidebar is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify live cyclone tracking information is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC013",
+    "title": "Download the live cyclone report from the map page",
+    "description": "This verifies that a user can initiate the PDF report download from the live map page.",
+    "category": "Live Satellite Map Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /live-map"
+      },
+      {
+        "type": "action",
+        "description": "Click the report download button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a report download is initiated"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC014",
+    "title": "Analyze the active cyclone prediction view",
+    "description": "A user can open the cyclone tracking page and review the active system overview, including the predicted development information for INVEST 92B.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /track-cyclone"
+      },
+      {
+        "type": "action",
+        "description": "Expand the active system details"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the INVEST 92B system details are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify intensity prediction information is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC015",
+    "title": "Review the intensity prediction chart for the active cyclone",
+    "description": "This verifies that a user can open the tracking page and inspect the forecast chart for cyclone intensity trends.",
+    "category": "Track Cyclone",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /track-cyclone"
+      },
+      {
+        "type": "action",
+        "description": "Open the intensity prediction view"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the intensity prediction chart is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC016",
+    "title": "Open the coastal regions alert overview from the dashboard",
+    "description": "This verifies that a user can open the alert-focused overview from the dashboard and inspect regional alert information.",
+    "category": "Dashboard Overview",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Click the link to view coastal region alerts"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the regional alerts overview is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC017",
+    "title": "Open the full cyclone data view from the dashboard",
+    "description": "This verifies that a user can move from the homepage overview into the full cyclone data section for deeper review.",
+    "category": "Dashboard Overview",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Click the link to view all cyclone data"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the cyclone data section is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC018",
+    "title": "Export active systems data",
+    "description": "A user can export the active cyclone systems data from the tracking view and see the export action complete in the interface.",
+    "category": "Active Systems Prediction and Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /track-cyclone"
+      },
+      {
+        "type": "action",
+        "description": "Click the export data control"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an export confirmation is visible"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC019",
+    "title": "Change map zoom and recenter the live view",
+    "description": "A user can adjust the live map view and return it to the tracked cyclone focus using the available map controls.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /live-map"
+      },
+      {
+        "type": "action",
+        "description": "Zoom the map in"
+      },
+      {
+        "type": "action",
+        "description": "Recenter the map on the tracked cyclone"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the map view is updated and centered on the cyclone"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC020",
+    "title": "Export active cyclone tracking data",
+    "description": "This verifies that a user can export the active tracking data from the cyclone tracking page.",
+    "category": "Track Cyclone",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /track-cyclone"
+      },
+      {
+        "type": "action",
+        "description": "Click the export data control"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the tracking data export is initiated"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC021",
+    "title": "Open the climatology report from active tracking",
+    "description": "A user can open the climatology report view from active cyclone tracking and review the report content.",
+    "category": "Active Systems Prediction and Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /track-cyclone"
+      },
+      {
+        "type": "action",
+        "description": "Click the climatology report control"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the climatology report content is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC022",
+    "title": "Download the live map cyclone report",
+    "description": "A user can access the live map report download action and see the report export option available for the tracked cyclone.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /live-map"
+      },
+      {
+        "type": "action",
+        "description": "Open the cyclone details sidebar"
+      },
+      {
+        "type": "action",
+        "description": "Click the report download action"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the report download option is available"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC023",
+    "title": "Recenter the live map after changing zoom",
+    "description": "This verifies that a user can change the map scale and return the view to the current location.",
+    "category": "Live Satellite Map Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /live-map"
+      },
+      {
+        "type": "action",
+        "description": "Zoom out on the satellite map"
+      },
+      {
+        "type": "action",
+        "description": "Recenter the map to the current location"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the map is recentered"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC024",
+    "title": "Filter the historical archive by year and region",
+    "description": "This verifies that a user can narrow the historical cyclone archive using the available filters and see matching results.",
+    "category": "Historical Cyclone Archive",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /historical-data"
+      },
+      {
+        "type": "action",
+        "description": "Select a year filter"
+      },
+      {
+        "type": "action",
+        "description": "Select a region filter"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify matching historical cyclone results are displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC025",
+    "title": "Return to the public portal from alerts",
+    "description": "A user can open the alerts page and return to the public homepage using the global navigation.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /alerts"
+      },
+      {
+        "type": "action",
+        "description": "Click the global navigation link to return to the public portal"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the public homepage dashboard is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC026",
+    "title": "Filter the historical cyclone archive",
+    "description": "A researcher can filter historical cyclone records by year, region, and category and see the archive update to match the selected criteria.",
+    "category": "Historical Cyclone Archive and Reliability",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /historical-data"
+      },
+      {
+        "type": "action",
+        "description": "Choose a year range"
+      },
+      {
+        "type": "action",
+        "description": "Choose a region"
+      },
+      {
+        "type": "action",
+        "description": "Choose a category"
+      },
+      {
+        "type": "action",
+        "description": "Apply the filters"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the filtered cyclone archive records are displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC027",
+    "title": "Filter historical cyclones and open a deep report",
+    "description": "A researcher can filter the archive, open a cyclone record, and review the detailed historical report view.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /historical-data"
+      },
+      {
+        "type": "action",
+        "description": "Apply year, region, and category filters"
+      },
+      {
+        "type": "action",
+        "description": "Open a cyclone record from the filtered results"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the historical cyclone report view is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the filtered cyclone record remains accessible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC028",
+    "title": "View the climatology report from the tracking page",
+    "description": "This verifies that a user can open the climatology report from the cyclone tracking page for historical context.",
+    "category": "Track Cyclone",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /track-cyclone"
+      },
+      {
+        "type": "action",
+        "description": "Open the climatology report view"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the climatology report is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC029",
+    "title": "Open a historical cyclone report and compare tracks",
+    "description": "This verifies that a user can drill into a historical cyclone entry and compare the recorded track with the AI-predicted track.",
+    "category": "Historical Cyclone Archive",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /historical-data"
+      },
+      {
+        "type": "action",
+        "description": "Open a historical cyclone report"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the detailed report view is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the recorded and AI-predicted track comparison is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC030",
+    "title": "Open a historical cyclone deep report",
+    "description": "A researcher can open a selected cyclone's deep report from the archive and review the detailed historical analysis.",
+    "category": "Historical Cyclone Archive and Reliability",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /historical-data"
+      },
+      {
+        "type": "action",
+        "description": "Open a deep report for a cyclone record"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the detailed historical analysis is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC031",
+    "title": "Review the platform mission and emergency contacts",
+    "description": "A visitor can open the about page, understand the platform purpose, and view the emergency contact information.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /about"
+      },
+      {
+        "type": "action",
+        "description": "Scroll through the overview content"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the platform mission and operational coverage are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify emergency contact information is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC032",
+    "title": "Compare recorded and predicted cyclone tracks in the archive",
+    "description": "A researcher can review the archive comparison view to see the recorded track alongside the AI-predicted track for a historical cyclone.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /historical-data"
+      },
+      {
+        "type": "action",
+        "description": "Open a cyclone record from the archive"
+      },
+      {
+        "type": "action",
+        "description": "Open the track comparison view"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify recorded track data is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify AI-predicted track data is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC033",
+    "title": "Use the staff login form with role selection and password visibility",
+    "description": "This verifies that a staff user can interact with the login form, toggle password visibility, select a role, and submit the prototype portal successfully.",
+    "category": "Staff Login",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the staff email or ID field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Select a staff role"
+      },
+      {
+        "type": "action",
+        "description": "Toggle password visibility"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the prototype notice is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the return to the public portal link is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC034",
+    "title": "Open the staff login portal from the header",
+    "description": "This verifies that a user can reach the staff login portal from the public header navigation.",
+    "category": "Global Header and Navigation",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Click the staff login link in the header"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the staff login page is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC035",
+    "title": "Learn how the monitoring system uses satellite and AI technology",
+    "description": "A visitor can open the about page and review the technology and accuracy information that explains how the platform supports cyclone monitoring.",
+    "category": "About the Platform",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /about"
+      },
+      {
+        "type": "action",
+        "description": "Scroll to the technology section"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify satellite, AI model, and ground network information are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify coverage and accuracy information is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC036",
+    "title": "Open the staff login portal from the public site",
+    "description": "A user can open the staff login page from the public navigation and see the prototype login form available.",
+    "category": "Staff Authentication Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Click the link to open staff login"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the staff login form is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC037",
+    "title": "Close the cyclone details sidebar and return to the full map",
+    "description": "This verifies that a user can dismiss the cyclone details panel and return to the unobstructed map view.",
+    "category": "Live Satellite Map Tracking",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /live-map"
+      },
+      {
+        "type": "action",
+        "description": "Select the animated cyclone marker"
+      },
+      {
+        "type": "action",
+        "description": "Close the cyclone details sidebar"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the full map view is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC038",
+    "title": "Submit the prototype staff login form",
+    "description": "A staff user can enter credentials, choose a role, submit the form, and see the prototype demonstration notice.",
+    "category": "Staff Authentication Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the email or staff ID field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Select a staff role"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a prototype demonstration notice is visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC039",
+    "title": "Toggle password visibility on the staff login form",
+    "description": "A staff user can switch the password field between obscured and visible text before submitting the prototype login form.",
+    "category": "Staff Authentication Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the email or staff ID field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Toggle password visibility"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the entered password text is visible"
+      },
+      {
+        "type": "action",
+        "description": "Toggle password visibility again"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the entered password text is hidden"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC040",
+    "title": "Handle invalid staff login input",
+    "description": "This verifies that a staff user sees validation feedback when submitting malformed login input in the prototype portal.",
+    "category": "Staff Login",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the staff email or ID field with an invalid value"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with an invalid value"
+      },
+      {
+        "type": "action",
+        "description": "Submit the login form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a login validation message is displayed"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC041",
+    "title": "Return from staff login to the public homepage",
+    "description": "A visitor can leave the staff login portal and return to the public homepage using the provided return link.",
+    "category": "Staff Authentication Portal",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Click the link to return to the public portal"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the public homepage dashboard is displayed"
+      }
+    ],
+    "priority": "Low"
+  }
+]
