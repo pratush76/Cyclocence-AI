@@ -8,6 +8,7 @@ and registers all API route endpoints under /api.
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +25,23 @@ logging.basicConfig(
 )
 logger = logging.getLogger("cyclone_api")
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifespan event handler: preload ML models on server start."""
+    try:
+        from app.ml.prediction_service import prediction_service
+        logger.info("FastAPI Lifespan: Preloading Cyclosence ML multi-horizon track models...")
+        loaded = prediction_service.load_models()
+        if loaded:
+            logger.info("FastAPI Lifespan: All 5 ML track models (6h to 72h) successfully loaded.")
+        else:
+            logger.warning("FastAPI Lifespan: ML models not loaded: %s", prediction_service._load_error)
+    except Exception as exc:
+        logger.error("FastAPI Lifespan: Unexpected error preloading ML models: %s", exc)
+    yield
+
+
 app = FastAPI(
     title="Cyclone AI Monitoring & Prediction API",
     description=(
@@ -33,6 +51,7 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 # ── CORS Middleware ──

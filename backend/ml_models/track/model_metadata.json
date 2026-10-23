@@ -1,0 +1,132 @@
+{
+  "model_name": "CycloneAI Multi-Horizon Track Regressors",
+  "model_version": "3.2.0",
+  "training_timestamp_utc": "2026-09-17T09:32:42.010511+00:00",
+  "total_training_duration_sec": 9.17,
+  "dataset_path": "C:\\Users\\DELL\\Desktop\\cycone AI souce code\\backend\\data\\processed\\ml\\track_features.parquet",
+  "feature_schema_path": "C:\\Users\\DELL\\Desktop\\cycone AI souce code\\backend\\data\\processed\\ml\\track_feature_schema.json",
+  "feature_schema_sha256": "81a6ac9c231ae3f6735ab438cdc7c8c9c877bb893c3c988e9f573652db3d6469",
+  "total_input_features": 211,
+  "target_representation": "displacement_delta_lat_delta_lon",
+  "algorithm": "HistGradientBoostingRegressor",
+  "model_hyperparameters": {
+    "max_iter": 200,
+    "learning_rate": 0.06,
+    "max_leaf_nodes": 45,
+    "min_samples_leaf": 40,
+    "l2_regularization": 0.1,
+    "random_state": 42
+  },
+  "random_seed": 42,
+  "environment": {
+    "python_version": "3.12.5 (tags/v3.12.5:ff3bc82, Aug  6 2024, 20:45:27) [MSC v.1940 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "scikit_learn_version": "1.9.1",
+    "numpy_version": "2.3.0",
+    "pandas_version": "3.0.5",
+    "pyarrow_version": "25.0.1",
+    "joblib_version": "1.6.0"
+  },
+  "data_split": {
+    "train_rule": "season_year <= 2012",
+    "val_rule": "2013 <= season_year <= 2018",
+    "test_rule": "2019 <= season_year <= 2026",
+    "train_storms": 13712,
+    "val_storms": 611,
+    "test_storms": 801,
+    "train_val_overlap": 0,
+    "train_test_overlap": 0,
+    "val_test_overlap": 0
+  },
+  "horizons": [
+    "6h",
+    "12h",
+    "24h",
+    "48h",
+    "72h"
+  ],
+  "saved_model_artifacts": [
+    "track_6h.joblib",
+    "track_12h.joblib",
+    "track_24h.joblib",
+    "track_48h.joblib",
+    "track_72h.joblib"
+  ],
+  "horizon_evaluations": {
+    "6h": {
+      "test_samples": 20256,
+      "test_storms": 801,
+      "val_mean_km": 32.52,
+      "ml_mean_km": 36.25,
+      "ml_median_km": 28.27,
+      "ml_p90_km": 71.64,
+      "ml_rmse_km": 47.3,
+      "motion_persistence_mean_km": 38.35,
+      "static_persistence_mean_km": 113.56,
+      "improvement_vs_motion_km": 2.1,
+      "improvement_vs_motion_pct": 5.48,
+      "win_rate_vs_motion_pct": 56.05,
+      "ml_beats_persistence": true
+    },
+    "12h": {
+      "test_samples": 19455,
+      "test_storms": 790,
+      "val_mean_km": 71.49,
+      "ml_mean_km": 77.61,
+      "ml_median_km": 62.54,
+      "ml_p90_km": 150.64,
+      "ml_rmse_km": 98.05,
+      "motion_persistence_mean_km": 85.32,
+      "static_persistence_mean_km": 222.94,
+      "improvement_vs_motion_km": 7.71,
+      "improvement_vs_motion_pct": 9.04,
+      "win_rate_vs_motion_pct": 58.87,
+      "ml_beats_persistence": true
+    },
+    "24h": {
+      "test_samples": 17893,
+      "test_storms": 765,
+      "val_mean_km": 169.23,
+      "ml_mean_km": 177.72,
+      "ml_median_km": 146.6,
+      "ml_p90_km": 338.49,
+      "ml_rmse_km": 220.45,
+      "motion_persistence_mean_km": 202.69,
+      "static_persistence_mean_km": 433.09,
+      "improvement_vs_motion_km": 24.97,
+      "improvement_vs_motion_pct": 12.32,
+      "win_rate_vs_motion_pct": 61.2,
+      "ml_beats_persistence": true
+    },
+    "48h": {
+      "test_samples": 14921,
+      "test_storms": 704,
+      "val_mean_km": 405.39,
+      "ml_mean_km": 407.37,
+      "ml_median_km": 341.27,
+      "ml_p90_km": 767.94,
+      "ml_rmse_km": 495.35,
+      "motion_persistence_mean_km": 493.97,
+      "static_persistence_mean_km": 824.5,
+      "improvement_vs_motion_km": 86.6,
+      "improvement_vs_motion_pct": 17.53,
+      "win_rate_vs_motion_pct": 63.85,
+      "ml_beats_persistence": true
+    },
+    "72h": {
+      "test_samples": 12250,
+      "test_storms": 613,
+      "val_mean_km": 647.91,
+      "ml_mean_km": 640.31,
+      "ml_median_km": 545.35,
+      "ml_p90_km": 1193.43,
+      "ml_rmse_km": 768.93,
+      "motion_persistence_mean_km": 815.94,
+      "static_persistence_mean_km": 1185.34,
+      "improvement_vs_motion_km": 175.63,
+      "improvement_vs_motion_pct": 21.52,
+      "win_rate_vs_motion_pct": 65.53,
+      "ml_beats_persistence": true
+    }
+  }
+}

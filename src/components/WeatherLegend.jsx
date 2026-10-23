@@ -1,8 +1,20 @@
 /**
  * WeatherLegend — Professional Dynamic Meteorological Legend
  *
- * Displays color-coded scale with units for the active Windy overlay and altitude level.
+ * Displays color-coded scale with units for the active Windy overlay.
+ * Correctly labels:
+ *   - pressure overlay as "MSLP" (Mean Sea Level Pressure) — not an altitude level
+ *   - marine overlays (waves, swell) with marine units
+ *   - surface overlays with appropriate surface units
+ *
+ * Altitude level badge shown only when the overlay actually supports pressure levels.
  */
+
+// ── Overlay level type classification (mirrors WeatherLayerControl) ───────────
+const PRESSURE_LEVEL_OVERLAYS = new Set([
+  'wind', 'gust', 'temp', 'dewpoint', 'humidity', 'rh',
+]);
+
 const LEGEND_CONFIG = {
   wind: {
     title: 'WIND SPEED',
@@ -32,13 +44,12 @@ const LEGEND_CONFIG = {
     title: 'TEMPERATURE',
     unit: '°C',
     stops: [
-      { color: '#3b82f6', label: '10°' },
-      { color: '#06b6d4', label: '15°' },
-      { color: '#22c55e', label: '20°' },
+      { color: '#3b82f6', label: '-10°' },
+      { color: '#06b6d4', label: '0°' },
+      { color: '#22c55e', label: '15°' },
       { color: '#eab308', label: '25°' },
-      { color: '#f97316', label: '30°' },
-      { color: '#ef4444', label: '35°' },
-      { color: '#dc2626', label: '40°+' },
+      { color: '#f97316', label: '35°' },
+      { color: '#ef4444', label: '45°+' },
     ],
   },
   dewpoint: {
@@ -97,16 +108,29 @@ const LEGEND_CONFIG = {
       { color: '#ef4444', label: '150+' },
     ],
   },
+  snowAccu: {
+    title: 'ACCUMULATED SNOW',
+    unit: 'cm',
+    stops: [
+      { color: '#0f172a', label: '0' },
+      { color: '#bfdbfe', label: '10' },
+      { color: '#93c5fd', label: '30' },
+      { color: '#60a5fa', label: '60' },
+      { color: '#2563eb', label: '100+' },
+    ],
+  },
+  // pressure = MSLP (Mean Sea Level Pressure) — NOT an atmospheric level
   pressure: {
-    title: 'PRESSURE',
+    title: 'MSLP',
+    subtitle: 'Mean Sea Level Pressure',
     unit: 'hPa',
     stops: [
-      { color: '#7c3aed', label: '980' },
-      { color: '#3b82f6', label: '1000' },
-      { color: '#06b6d4', label: '1008' },
+      { color: '#7c3aed', label: '975' },
+      { color: '#3b82f6', label: '990' },
+      { color: '#06b6d4', label: '1000' },
       { color: '#22c55e', label: '1013' },
-      { color: '#eab308', label: '1020' },
-      { color: '#f97316', label: '1030+' },
+      { color: '#eab308', label: '1022' },
+      { color: '#f97316', label: '1035+' },
     ],
   },
   clouds: {
@@ -137,9 +161,9 @@ const LEGEND_CONFIG = {
     stops: [
       { color: '#ef4444', label: '200m' },
       { color: '#f97316', label: '500m' },
-      { color: '#eab308', label: '1000m' },
-      { color: '#22c55e', label: '2000m' },
-      { color: '#3b82f6', label: '3000m+' },
+      { color: '#eab308', label: '1km' },
+      { color: '#22c55e', label: '2km' },
+      { color: '#3b82f6', label: '3km+' },
     ],
   },
   visibility: {
@@ -159,9 +183,9 @@ const LEGEND_CONFIG = {
     stops: [
       { color: '#0f172a', label: '0' },
       { color: '#22c55e', label: '500' },
-      { color: '#eab308', label: '1000' },
-      { color: '#f97316', label: '2000' },
-      { color: '#ef4444', label: '3000+' },
+      { color: '#eab308', label: '1k' },
+      { color: '#f97316', label: '2k' },
+      { color: '#ef4444', label: '3k+' },
     ],
   },
   waves: {
@@ -176,7 +200,7 @@ const LEGEND_CONFIG = {
     ],
   },
   swell1: {
-    title: 'SWELL',
+    title: 'SWELL HEIGHT',
     unit: 'm',
     stops: [
       { color: '#0f172a', label: '0' },
@@ -184,6 +208,28 @@ const LEGEND_CONFIG = {
       { color: '#06b6d4', label: '2' },
       { color: '#eab308', label: '4' },
       { color: '#ef4444', label: '6+' },
+    ],
+  },
+  wwave: {
+    title: 'WIND WAVES',
+    unit: 'm',
+    stops: [
+      { color: '#0f172a', label: '0' },
+      { color: '#0284c7', label: '1' },
+      { color: '#06b6d4', label: '2' },
+      { color: '#eab308', label: '3' },
+      { color: '#ef4444', label: '4+' },
+    ],
+  },
+  cosc: {
+    title: 'CURRENTS',
+    unit: 'm/s',
+    stops: [
+      { color: '#0f172a', label: '0' },
+      { color: '#0284c7', label: '0.5' },
+      { color: '#06b6d4', label: '1' },
+      { color: '#eab308', label: '2' },
+      { color: '#ef4444', label: '3+' },
     ],
   },
   marine: {
@@ -202,16 +248,30 @@ const LEGEND_CONFIG = {
 const WeatherLegend = ({ activeLayer = 'wind', activeLevel = 'surface' }) => {
   const overlayKey = activeLayer === 'marine' ? 'waves' : activeLayer;
   const config = LEGEND_CONFIG[overlayKey] || LEGEND_CONFIG.wind;
-
   const gradientCSS = `linear-gradient(to right, ${config.stops.map(s => s.color).join(', ')})`;
 
+  // Only show altitude level badge for overlays that genuinely support pressure levels
+  const showLevelBadge =
+    activeLevel &&
+    activeLevel !== 'surface' &&
+    PRESSURE_LEVEL_OVERLAYS.has(activeLayer);
+
+  // Is this the MSLP overlay?
+  const isMSLP = activeLayer === 'pressure';
+
   return (
-    <div className="absolute bottom-20 left-3 z-20 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-lg p-2.5 shadow-lg hidden sm:block font-sans min-w-[190px]">
-      <div className="flex items-center justify-between text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 border-b border-slate-800 pb-1">
+    <div className="absolute bottom-20 left-3 z-20 bg-slate-900/92 backdrop-blur-md border border-slate-700/80 rounded-lg p-2.5 shadow-lg hidden sm:block font-sans min-w-[200px]">
+      {/* Title row */}
+      <div className="flex items-center justify-between text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-0.5 border-b border-slate-800 pb-1">
         <div className="flex items-center gap-1.5">
-          <span>{config.title}</span>
-          {activeLevel && activeLevel !== 'surface' && (
-            <span className="text-[8px] px-1 py-0.2 rounded bg-amber-950 text-amber-300 font-mono">
+          <span className="text-white">{config.title}</span>
+          {isMSLP && (
+            <span className="text-[8px] px-1 py-0.5 rounded bg-purple-950 text-purple-300 font-mono normal-case tracking-normal">
+              hPa
+            </span>
+          )}
+          {showLevelBadge && (
+            <span className="text-[8px] px-1 py-0.5 rounded bg-amber-950 text-amber-300 font-mono">
               {activeLevel}
             </span>
           )}
@@ -219,9 +279,16 @@ const WeatherLegend = ({ activeLayer = 'wind', activeLevel = 'surface' }) => {
         <span className="text-slate-500 font-mono lowercase">{config.unit}</span>
       </div>
 
-      {/* Discrete scale bar */}
+      {/* MSLP subtitle */}
+      {isMSLP && (
+        <div className="text-[8px] text-purple-400/70 font-mono mb-1 -mt-0.5">
+          Mean Sea Level Pressure
+        </div>
+      )}
+
+      {/* Color scale bar */}
       <div
-        className="w-full h-2 rounded-sm mb-1"
+        className="w-full h-2 rounded-sm mb-1.5"
         style={{ background: gradientCSS }}
       />
 

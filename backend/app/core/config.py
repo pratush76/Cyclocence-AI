@@ -93,6 +93,10 @@ class Settings(BaseSettings):
         default="https://marine-api.open-meteo.com/v1/marine",
         validation_alias="OPEN_METEO_MARINE_URL",
     )
+    open_meteo_air_quality_url: str = Field(
+        default="https://air-quality-api.open-meteo.com/v1/air-quality",
+        validation_alias="OPEN_METEO_AIR_QUALITY_URL",
+    )
     weather_cache_ttl_seconds: int = Field(default=300, validation_alias="WEATHER_CACHE_TTL_SECONDS")
 
     # ── ML ──

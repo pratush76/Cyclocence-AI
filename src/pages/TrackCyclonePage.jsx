@@ -5,34 +5,36 @@ import { getActiveCyclones, getCycloneTrack } from '../services/api';
 const TrackCyclonePage = () => {
   const [activeSystems, setActiveSystems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
   const [trackTime, setTrackTime] = useState('');
+
+  const loadTrackingData = async () => {
+    setLoading(true);
+    setApiError(null);
+    try {
+      const res = await getActiveCyclones();
+      if (!res || res.status === 'UNAVAILABLE' || res.error) {
+        setApiError(res?.error || 'Backend connection unavailable');
+        setActiveSystems([]);
+      } else {
+        const systems = Array.isArray(res) ? res : (res?.cyclones || []);
+        setActiveSystems(systems || []);
+      }
+    } catch (err) {
+      console.info('Tracking data fetch standby:', err.message);
+      setApiError(err.message || 'Network error');
+      setActiveSystems([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     const now = new Date();
     setTrackTime(
       now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST'
     );
-
-    let isCancelled = false;
-    const loadTrackingData = async () => {
-      try {
-        const systems = await getActiveCyclones();
-        if (!isCancelled) {
-          setActiveSystems(systems || []);
-        }
-      } catch (err) {
-        console.info('Tracking data fetch standby:', err.message);
-      } finally {
-        if (!isCancelled) {
-          setLoading(false);
-        }
-      }
-    };
-
     loadTrackingData();
-    return () => {
-      isCancelled = true;
-    };
   }, []);
 
   return (
@@ -56,40 +58,72 @@ const TrackCyclonePage = () => {
           </div>
         </div>
 
-        {/* Dynamic Tracking Content or Clean Empty State */}
-        {activeSystems.length > 0 ? (
+        {/* Dynamic Tracking Content, Offline Error, or Clean Empty State */}
+        {apiError ? (
+          <div className="bg-amber-950/20 border border-amber-500/40 rounded p-10 text-center flex flex-col items-center justify-center my-6">
+            <div className="w-14 h-14 rounded-full bg-amber-900/30 border border-amber-600/40 flex items-center justify-center mb-3">
+              <span className="material-symbols-outlined text-amber-400 text-3xl">cloud_off</span>
+            </div>
+            <h3 className="text-headline-md font-headline-md text-amber-200 font-bold mb-2">
+              LIVE DATA OFFLINE
+            </h3>
+            <p className="text-body-md font-body-md text-slate-300 max-w-lg mb-5">
+              Backend connection unavailable ({apiError}). Please verify the backend service is running.
+            </p>
+            <button
+              onClick={loadTrackingData}
+              disabled={loading}
+              className="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded text-label-bold font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <span className={`material-symbols-outlined text-[18px] ${loading ? 'animate-spin' : ''}`}>refresh</span>
+              <span>Retry Connection</span>
+            </button>
+          </div>
+        ) : activeSystems.length > 0 ? (
           <div className="instrument-grid mb-6">
-            {activeSystems.map((sys) => (
-              <div key={sys.id} className="col-span-12 bg-white border border-outline-variant rounded p-6">
-                <div className="flex items-center justify-between border-b border-outline-variant pb-3 mb-4">
-                  <div>
-                    <h3 className="text-headline-md font-headline-md text-primary font-bold">{sys.name}</h3>
-                    <p className="text-xs font-label-mono text-on-surface-variant">{sys.category || 'Active System'}</p>
+            {activeSystems.map((sys) => {
+              const latNum = Number(sys.latitude);
+              const lonNum = Number(sys.longitude);
+              const latStr = !isNaN(latNum) ? (latNum >= 0 ? `${latNum.toFixed(1)}°N` : `${Math.abs(latNum).toFixed(1)}°S`) : '—';
+              const lonStr = !isNaN(lonNum) ? (lonNum >= 0 ? `${lonNum.toFixed(1)}°E` : `${Math.abs(lonNum).toFixed(1)}°W`) : '—';
+              const wind = sys.wind_speed ?? sys.windSpeed;
+              const pressure = sys.pressure;
+              const movDir = sys.movement_direction ?? sys.movementDirection;
+
+              return (
+                <div key={sys.id} className="col-span-12 bg-white border border-outline-variant rounded p-6 shadow-sm">
+                  <div className="flex items-center justify-between border-b border-outline-variant pb-3 mb-4">
+                    <div>
+                      <h3 className="text-headline-md font-headline-md text-primary font-bold">{sys.name}</h3>
+                      <p className="text-xs font-label-mono text-on-surface-variant">
+                        {sys.category || 'Active System'} {sys.basin ? `• ${sys.basin}` : ''}
+                      </p>
+                    </div>
+                    <span className="bg-surface-variant text-on-surface-variant border border-outline-variant px-2.5 py-1 rounded text-xs font-label-mono font-medium">
+                      {sys.status || 'Active'}
+                    </span>
                   </div>
-                  <span className="bg-surface-variant text-on-surface-variant border border-outline-variant px-2.5 py-1 rounded text-xs font-label-mono font-medium">
-                    {sys.status}
-                  </span>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-label-mono">
+                    <div>
+                      <span className="text-on-surface-variant block">Coordinates:</span>
+                      <span className="font-bold text-on-surface">{latStr}, {lonStr}</span>
+                    </div>
+                    <div>
+                      <span className="text-on-surface-variant block">Wind Speed:</span>
+                      <span className="font-bold text-on-surface">{wind ? `${Math.round(wind)} km/h` : '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-on-surface-variant block">Pressure:</span>
+                      <span className="font-bold text-on-surface">{pressure ? `${Math.round(pressure)} hPa` : '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-on-surface-variant block">Direction:</span>
+                      <span className="font-bold text-on-surface">{movDir || '—'}</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-label-mono">
-                  <div>
-                    <span className="text-on-surface-variant block">Coordinates:</span>
-                    <span className="font-bold text-on-surface">{sys.latitude}°N, {sys.longitude}°E</span>
-                  </div>
-                  <div>
-                    <span className="text-on-surface-variant block">Wind Speed:</span>
-                    <span className="font-bold text-on-surface">{sys.windSpeed || '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-on-surface-variant block">Pressure:</span>
-                    <span className="font-bold text-on-surface">{sys.pressure || '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-on-surface-variant block">Direction:</span>
-                    <span className="font-bold text-on-surface">{sys.movementDirection || '—'}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="bg-surface-container-lowest border border-outline-variant rounded-DEFAULT p-12 text-center flex flex-col items-center justify-center my-6">
@@ -97,10 +131,10 @@ const TrackCyclonePage = () => {
               <span className="material-symbols-outlined text-outline text-3xl">radar</span>
             </div>
             <h3 className="text-headline-md font-headline-md text-primary font-bold mb-2">
-              No cyclone tracking data available
+              No active cyclones currently detected
             </h3>
             <p className="text-body-md font-body-md text-on-surface-variant max-w-lg mb-6">
-              No active cyclonic disturbances or depressions are currently flagged across the North Indian Ocean basin.
+              Global meteorological warning centers report all clear in monitored basins.
               Real-time telemetry and trajectory projections will automatically appear here when detected.
             </p>
             <div className="flex gap-3">

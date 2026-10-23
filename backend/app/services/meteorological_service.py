@@ -733,3 +733,39 @@ def get_available_parameters() -> list[dict]:
         }
         for fd in FIELD_DEFINITIONS
     ]
+
+
+async def get_raw_meteorological_grid(
+    parameter: str,
+    region: Optional[dict] = None,
+    forecast_hour: int = 0,
+) -> Optional[dict]:
+    """
+    Retrieve real 2D numpy grid array, latitudes, and longitudes for a single parameter.
+    """
+    region = region or DEFAULT_REGION
+    region_str = f"N{region['north']}_S{region['south']}_E{region['east']}_W{region['west']}"
+
+    run_info = await find_latest_gfs_run()
+    if not run_info:
+        return None
+
+    run_date = run_info["run_date"]
+    cycle = run_info["cycle"]
+    ck = _cache_key(run_date, cycle, forecast_hour, parameter, region_str)
+    cached_data = _get_cached(ck)
+
+    if not cached_data:
+        await get_meteorological_status(region=region, forecast_hour=forecast_hour)
+        cached_data = _get_cached(ck)
+
+    if not cached_data or "values" not in cached_data:
+        return None
+
+    return {
+        "data": cached_data["values"],
+        "latitudes": cached_data["lats"],
+        "longitudes": cached_data["lons"],
+        "unit": cached_data["unit"],
+    }
+

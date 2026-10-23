@@ -16,10 +16,11 @@ const AlertStrip = () => {
 
     const checkAlerts = async () => {
       try {
-        const alerts = await getAlerts();
+        const res = await getAlerts();
+        const alerts = Array.isArray(res) ? res : (res?.alerts || []);
         if (!isCancelled && Array.isArray(alerts)) {
           const redAlert = alerts.find(
-            (a) => a.severity === 'CRITICAL' || (a.message_type && a.message_type.toLowerCase().includes('red'))
+            (a) => a.severity === 'CRITICAL' || a.severity === 'Emergency' || (a.message_type && a.message_type.toLowerCase().includes('red'))
           );
           setCriticalAlert(redAlert || null);
         }

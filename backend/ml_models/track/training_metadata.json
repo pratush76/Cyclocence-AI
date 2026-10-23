@@ -1,0 +1,38 @@
+{
+  "dataset_name": "Historical Tropical Storm Tracks (Best Track Reanalysis)",
+  "dataset_version": "Cleaned 1851-2008 Best Track (v1.0)",
+  "training_timestamp": "2026-09-15T08:26:03.511825+00:00",
+  "algorithm": "HistGradientBoostingRegressor (Separate Multi-Horizon Lat/Lon Ensembles)",
+  "library_versions": {
+    "scikit_learn": "1.9.1",
+    "numpy": "2.3.0",
+    "joblib": "1.6.0"
+  },
+  "random_state": 42,
+  "data_split_rules": {
+    "method": "Disjoint Chronological Storm ID Split",
+    "train_years": "1851 - 1990",
+    "train_storms": 1739,
+    "train_samples": 38942,
+    "validation_years": "1991 - 2000",
+    "validation_storms": 266,
+    "validation_samples": 7157,
+    "test_years": "2001 - 2008",
+    "test_storms": 247,
+    "test_samples": 6396
+  },
+  "horizons": {
+    "6h": 6,
+    "12h": 12,
+    "24h": 24,
+    "48h": 48,
+    "72h": 72
+  },
+  "models_saved": [
+    "track_6h.joblib",
+    "track_12h.joblib",
+    "track_24h.joblib",
+    "track_48h.joblib",
+    "track_72h.joblib"
+  ]
+}

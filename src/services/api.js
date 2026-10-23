@@ -57,6 +57,68 @@ export async function getWeatherForecast(latitude, longitude, timezone = 'auto')
   }
 }
 
+/**
+ * Fetch real marine meteorological data (wave height, direction, period, swell, currents, SST).
+ * Open-Meteo Marine API via backend proxy.
+ */
+export async function getMarineWeather(latitude, longitude, timezone = 'auto') {
+  if (latitude == null || longitude == null || isNaN(latitude) || isNaN(longitude)) {
+    return null;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude),
+      timezone,
+    });
+
+    const response = await fetch(`${API_BASE_URL}/api/weather/marine?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      return { status: 'error', error: `HTTP ${response.status}`, is_marine_location: false };
+    }
+
+    return await response.json();
+  } catch (err) {
+    console.warn('Marine weather fetch error:', err.message);
+    return { status: 'error', error: 'Marine data temporarily unavailable.', is_marine_location: false };
+  }
+}
+
+/**
+ * Fetch real atmospheric air quality data (PM2.5, PM10, CO, NO2, SO2, O3, European AQI, US AQI).
+ * Open-Meteo Air Quality API via backend proxy.
+ */
+export async function getAirQuality(latitude, longitude, timezone = 'auto') {
+  if (latitude == null || longitude == null || isNaN(latitude) || isNaN(longitude)) {
+    return null;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude),
+      timezone,
+    });
+
+    const response = await fetch(`${API_BASE_URL}/api/weather/air-quality?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      return { status: 'error', error: `HTTP ${response.status}` };
+    }
+
+    return await response.json();
+  } catch (err) {
+    console.warn('Air quality fetch error:', err.message);
+    return { status: 'error', error: 'Air quality data temporarily unavailable.' };
+  }
+}
+
 // ══════════════════════════════════════════════════════════════
 // CYCLONE DATA
 // ══════════════════════════════════════════════════════════════
@@ -110,8 +172,8 @@ export async function getCycloneTrack(cycloneId) {
 }
 
 /**
- * Fetch AI cyclone track prediction produced by trained ML model.
- * Returns { available: false, reason: 'AI model not trained', predictions: [] } if model is not trained.
+ * Fetch Cyclosence Model Forecast trajectory predictions produced by the trained multi-horizon ML model.
+ * Adheres strictly to Phase 4.2B provenance and labeling requirements.
  * NEVER returns synthetic or fake coordinates.
  */
 export async function getCyclonePrediction(cycloneId) {
@@ -122,42 +184,92 @@ export async function getCyclonePrediction(cycloneId) {
     });
 
     if (!response.ok) {
-      return { available: false, reason: 'AI model not trained', predictions: [] };
+      return {
+        status: 'UNAVAILABLE',
+        available: false,
+        reason: 'Prediction endpoint responded with error',
+        predictions: [],
+      };
     }
 
     const data = await response.json();
     return {
+      status: data?.status || (data?.available ? 'OK' : 'UNAVAILABLE'),
       available: Boolean(data?.available),
-      reason: data?.reason || (data?.available ? null : 'AI model not trained'),
+      reason: data?.reason || null,
       model: data?.model || null,
+      cycloneId: data?.cycloneId || data?.cyclone_id || null,
+      cycloneName: data?.cycloneName || data?.cyclone_name || null,
+      forecastOrigin: data?.forecastOrigin || data?.forecast_origin || null,
+      forecastOriginCoords: data?.forecastOriginCoords || data?.forecast_origin_coords || null,
+      predictionGeneratedAt: data?.predictionGeneratedAt || data?.prediction_generated_at || null,
+      observedTrackSource: data?.observedTrackSource || data?.observed_track_source || null,
+      environmentalSource: data?.environmentalSource || data?.environmental_source || null,
+      horizons: Array.isArray(data?.horizons) ? data.horizons : [],
       predictions: Array.isArray(data?.predictions) ? data.predictions : [],
+      uncertaintyConeStatus: data?.uncertaintyConeStatus || data?.uncertainty_cone_status || 'UNAVAILABLE',
+      officialForecastStatus: data?.officialForecastStatus || data?.official_forecast_status || 'NOT_AVAILABLE',
     };
   } catch (error) {
     console.info('Central API: Cyclone prediction standby:', error.message);
-    return { available: false, reason: 'AI model not trained', predictions: [] };
+    return {
+      status: 'UNAVAILABLE',
+      available: false,
+      reason: error.message || 'Network error fetching model forecast',
+      predictions: [],
+    };
   }
 }
 
 
 /**
- * Fetch all active cyclone systems currently monitored.
- * Returns empty array [] if no systems are currently active.
+ * Fetch all active cyclone systems currently monitored from official warning centers.
+ * Returns envelope with status ('OK' | 'UNAVAILABLE'), count, cyclones[], source, updated_at.
  */
 export async function getActiveCyclones() {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/cyclone/current`, {
+    let response = await fetch(`${API_BASE_URL}/api/cyclone/active`, {
       headers: { Accept: 'application/json' },
     });
 
-    if (!response.ok) return [];
+    if (!response.ok) {
+      response = await fetch(`${API_BASE_URL}/api/cyclones/active`, {
+        headers: { Accept: 'application/json' },
+      });
+    }
+
+    if (!response.ok) {
+      return {
+        status: 'UNAVAILABLE',
+        available: false,
+        count: null,
+        cyclones: [],
+        source: null,
+        updated_at: '',
+      };
+    }
 
     const data = await response.json();
-    if (!data || !data.id) return [];
-
-    return [data];
+    return {
+      status: data.status || (data.available ? 'OK' : 'UNAVAILABLE'),
+      available: Boolean(data.available),
+      count: typeof data.count === 'number' ? data.count : null,
+      cyclones: Array.isArray(data.cyclones) ? data.cyclones : [],
+      source: data.source || null,
+      updated_at: data.updated_at || data.updatedAt || '',
+      error: data.error || null,
+    };
   } catch (error) {
     console.info('Central API: Active cyclones feed standby:', error.message);
-    return [];
+    return {
+      status: 'UNAVAILABLE',
+      available: false,
+      count: null,
+      cyclones: [],
+      source: null,
+      updated_at: '',
+      error: error.message,
+    };
   }
 }
 
@@ -167,7 +279,7 @@ export async function getActiveCyclones() {
 
 /**
  * Fetch active regional alerts and advisories from FastAPI.
- * Returns empty array [] if no regional alerts are issued.
+ * Returns envelope with status, highest_alert, alerts[], source, last_updated.
  */
 export async function getAlerts() {
   try {
@@ -175,13 +287,34 @@ export async function getAlerts() {
       headers: { Accept: 'application/json' },
     });
 
-    if (!response.ok) return [];
+    if (!response.ok) {
+      return {
+        status: 'UNAVAILABLE',
+        highest_alert: null,
+        alerts: [],
+        source: null,
+        last_updated: '',
+      };
+    }
 
     const data = await response.json();
-    return Array.isArray(data.alerts) ? data.alerts : [];
+    return {
+      status: data.status || 'ok',
+      highest_alert: data.highest_alert || (Array.isArray(data.alerts) && data.alerts.length > 0 ? data.alerts[0].severity : 'All Clear'),
+      alerts: Array.isArray(data.alerts) ? data.alerts : [],
+      source: data.source || null,
+      last_updated: data.last_updated || '',
+      error: data.error || null,
+    };
   } catch (error) {
     console.info('Central API: Alerts feed standby:', error.message);
-    return [];
+    return {
+      status: 'UNAVAILABLE',
+      highest_alert: null,
+      alerts: [],
+      source: null,
+      last_updated: '',
+    };
   }
 }
 
@@ -222,39 +355,45 @@ export async function getHistoricalCyclones(filters = {}) {
 }
 
 // ══════════════════════════════════════════════════════════════
-// SYSTEM STATUS
+// SYSTEM STATUS & TRAINED MODEL METADATA
 // ══════════════════════════════════════════════════════════════
 
 /**
- * Get machine learning prediction service status.
+ * Get machine learning prediction service status and real evaluation metrics.
+ * Calls /api/model/status directly.
  */
 export async function getModelStatus() {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/health`, {
+    const response = await fetch(`${API_BASE_URL}/api/model/status`, {
       headers: { Accept: 'application/json' },
     });
 
     if (!response.ok) {
       return {
-        trained: false,
-        confidence: null,
-        statusText: 'Not trained',
+        status: 'not_trained',
+        deployment_status: 'offline',
+        mode: 'OFFLINE HISTORICAL EVALUATION',
+        model_label: 'OFFLINE TRACK MODEL',
+        type: 'track_prediction',
+        horizons: [6, 12, 24, 48, 72],
+        test_metrics: {},
+        dataset_info: null,
       };
     }
 
     const data = await response.json();
-    const isModelActive = data.ml_service_status === 'model_active';
-
-    return {
-      trained: isModelActive,
-      confidence: isModelActive ? data.model_confidence : null,
-      statusText: isModelActive ? 'Model active' : 'Not trained',
-    };
+    return data;
   } catch (error) {
+    console.info('Central API: Model status standby:', error.message);
     return {
-      trained: false,
-      confidence: null,
-      statusText: 'Not trained',
+      status: 'not_trained',
+      deployment_status: 'offline',
+      mode: 'OFFLINE HISTORICAL EVALUATION',
+      model_label: 'OFFLINE TRACK MODEL',
+      type: 'track_prediction',
+      horizons: [6, 12, 24, 48, 72],
+      test_metrics: {},
+      dataset_info: null,
     };
   }
 }
@@ -451,11 +590,13 @@ export async function getPointWeatherForecast(lat, lon) {
         windDir: cur.wind_direction != null ? Math.round(cur.wind_direction) : null,
         windGust: cur.wind_gust != null ? Math.round(cur.wind_gust) : null,
         temp: cur.temperature != null ? Math.round(cur.temperature) : null,
-        pressure: cur.pressure != null ? Math.round(cur.pressure) : null,
+        pressure: (cur.pressure_msl ?? cur.surface_pressure) != null ? Math.round(cur.pressure_msl ?? cur.surface_pressure) : null,
         humidity: cur.humidity != null ? Math.round(cur.humidity) : null,
         rain: cur.precipitation != null ? Number(cur.precipitation.toFixed(1)) : null,
-        dewpoint: null,
-        waves: null,
+        dewpoint: cur.dew_point != null ? Math.round(cur.dew_point) : null,
+        waves: data.marine?.wave_height != null ? Number(data.marine.wave_height.toFixed(1)) : null,
+        visibility: cur.visibility != null ? Number((cur.visibility / 1000).toFixed(1)) : null,
+        cape: cur.cape != null ? Math.round(cur.cape) : null,
       },
       hourly: {
         time: hourly.map(h => h.time),
@@ -464,10 +605,13 @@ export async function getPointWeatherForecast(lat, lon) {
         rain: hourly.map(h => h.precipitation != null ? Number(h.precipitation.toFixed(1)) : null),
         precip: hourly.map(h => h.precipitation != null ? Number(h.precipitation.toFixed(1)) : null),
         temp: hourly.map(h => h.temperature != null ? Math.round(h.temperature) : null),
-        pressure: hourly.map(h => h.pressure != null ? Math.round(h.pressure) : null),
+        pressure: hourly.map(h => (h.pressure_msl ?? h.surface_pressure) != null ? Math.round(h.pressure_msl ?? h.surface_pressure) : null),
         humidity: hourly.map(h => h.humidity != null ? Math.round(h.humidity) : null),
         rh: hourly.map(h => h.humidity != null ? Math.round(h.humidity) : null),
-        waves: hourly.map(() => null),
+        dewpoint: hourly.map(h => h.dew_point != null ? Math.round(h.dew_point) : null),
+        visibility: hourly.map(h => h.visibility != null ? Number((h.visibility / 1000).toFixed(1)) : null),
+        cape: hourly.map(h => h.cape != null ? Math.round(h.cape) : null),
+        waves: hourly.map(() => (data.marine?.wave_height != null ? Number(data.marine.wave_height.toFixed(1)) : null)),
       },
       source: 'Open-Meteo Forecast API',
     };

@@ -1,4 +1,4 @@
-# Logs
+﻿# Logs
 logs
 *.log
 npm-debug.log*
@@ -30,8 +30,18 @@ __pycache__/
 *.py[cod]
 *$py.class
 backend/venv/
+backend/venv*/
+venv/
 backend/.env
 .env
-backend/ml_models/*.pt
-backend/ml_models/*.onnx
-backend/ml_models/*.pkl
+backend/.env.*
+!.env.example
+*.pt
+*.onnx
+*.pkl
+
+# Datasets and cache
+backend/data/
+*.nc
+*.csv.gz
+*.bak

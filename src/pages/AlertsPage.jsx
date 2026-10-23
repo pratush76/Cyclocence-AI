@@ -19,8 +19,9 @@ const AlertsPage = () => {
     const loadAlertsData = async () => {
       try {
         const data = await getAlerts();
+        const alertList = Array.isArray(data) ? data : (data?.alerts || []);
         if (!isCancelled) {
-          setAlerts(data || []);
+          setAlerts(alertList);
         }
       } catch (err) {
         console.info('Alerts data fetch standby:', err.message);

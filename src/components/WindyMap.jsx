@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { getOverlayLevelType, WINDY_STATUS } from '../config/meteorologicalRegistry';
 
 /**
  * WindyMap — Official Windy Map Forecast API Integration Component
@@ -9,7 +10,11 @@ import { useEffect, useRef, useState, useCallback } from 'react';
  * 3. Forecast Timestamps: windyAPI.store.get('timestamps') / store.get('timestamp')
  * 4. Native Windy Picker: windyAPI.picker
  * 5. Leaflet Map Instance
+ *
+ * Capability detection states: INITIALIZING → DETECTING → READY | ERROR
+ * If detection takes >8s after init, emits READY with whatever is available.
  */
+
 
 // Helper to load a script dynamically with Promise
 const loadScript = (src, checkGlobalName) => {
@@ -228,13 +233,15 @@ const WindyMap = ({
               const curLevel = store.get('level') || 'surface';
               const curTimestamp = store.get('timestamp');
               const timestamps = store.get('timestamps') || [];
+              const activeOverlayLevelType = getActiveLevelType(currentOverlay);
 
-              console.log('[Windy] Capabilities detected:', {
-                allowedOverlaysCount: allowedOverlays.length,
-                allowedLevelsCount: allowedLevels.length,
-                currentOverlay,
-                curLevel,
-              });
+              if (import.meta.env.DEV) {
+                console.log(
+                  `[Windy] Capabilities | overlay=${currentOverlay} level=${curLevel} levelType=${activeOverlayLevelType}`,
+                  `| allowedOverlays=${allowedOverlays.length} allowedLevels=${allowedLevels.length}`,
+                  `| timestamps=${timestamps.length}`,
+                );
+              }
 
               if (onCapabilitiesChange) {
                 onCapabilitiesChange({
@@ -244,6 +251,7 @@ const WindyMap = ({
                   activeLevel: curLevel,
                   activeTimestamp: curTimestamp,
                   timestamps,
+                  activeOverlayLevelType,
                 });
               }
             } catch (capErr) {

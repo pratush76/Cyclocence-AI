@@ -8,7 +8,26 @@ import WindyForecastTimeline from '../components/WindyForecastTimeline';
 import LocationWeatherPanel from '../components/LocationWeatherPanel';
 import WeatherForecastPanel from '../components/WeatherForecastPanel';
 import DataVerificationModal from '../components/DataVerificationModal';
+import MetDataInventoryPanel from '../components/MetDataInventoryPanel';
+import HistoricalModelTracksControl from '../components/HistoricalModelTracksControl';
+import ActiveCycloneLayer from '../components/map/ActiveCycloneLayer';
+import CycloneWindLegend from '../components/CycloneWindLegend';
 import { getCameras, getCameraProviders } from '../services/api';
+
+// ── Overlay level type constants (must match WeatherLayerControl) ─────────────
+const PRESSURE_LEVEL_OVERLAYS = new Set([
+  'wind', 'gust', 'temp', 'dewpoint', 'humidity', 'rh',
+]);
+
+const MARINE_OVERLAYS = new Set(['waves', 'swell1', 'swell2', 'swell3', 'wwave', 'cosc']);
+
+/**
+ * Returns true if the overlay supports atmospheric pressure levels.
+ * Surface-only, marine, and MSLP overlays return false.
+ */
+function overlaySupportsLevels(overlayKey) {
+  return PRESSURE_LEVEL_OVERLAYS.has(overlayKey);
+}
 
 /**
  * LiveMapPage — Cyclone AI Real Live Meteorological Map Capabilities (Step 1)
@@ -41,7 +60,9 @@ const LiveMapPage = () => {
   const [weatherData, setWeatherData] = useState(null);
   const [showLocationPanel, setShowLocationPanel] = useState(false);
   const [showDataModal, setShowDataModal] = useState(false);
+  const [showMetInventory, setShowMetInventory] = useState(false);
   const [showBottomForecast, setShowBottomForecast] = useState(false);
+  const [activeCyclones, setActiveCyclones] = useState([]);
 
   // Cameras
   const [showCameras, setShowCameras] = useState(false);
@@ -211,12 +232,23 @@ const LiveMapPage = () => {
   const handleLayerChange = useCallback(
     (layerId) => {
       setActiveLayer(layerId);
+
+      // Auto-reset level to 'surface' when switching to an overlay that
+      // does not support atmospheric pressure levels.
+      // This prevents a silent failure in windyAPI.store.set('level', ...)
+      const targetOverlay = layerId === 'marine' ? 'waves' : layerId;
+      if (!overlaySupportsLevels(targetOverlay)) {
+        setActiveLevel('surface');
+        if (windyAPI && windyAPI.store) {
+          try { windyAPI.store.set('level', 'surface'); } catch (_) {}
+        }
+      }
+
       if (windyAPI && windyAPI.store) {
         try {
-          const targetOverlay = layerId === 'marine' ? 'waves' : layerId;
           windyAPI.store.set('overlay', targetOverlay);
         } catch (err) {
-          console.warn('Windy overlay change notice:', err);
+          console.warn('[Windy] Overlay change notice:', err.message);
         }
       }
     },
@@ -299,6 +331,19 @@ const LiveMapPage = () => {
           selectedCamera={selectedCamera}
         />
 
+        {/* 2.4 Real-Time Operational Active Cyclone Layer (NOAA NHC & IMD) */}
+        <ActiveCycloneLayer
+          leafletMap={leafletMap}
+          defaultEnabled={false}
+          onFocusLocation={(loc) => {
+            setSelectedLocation(loc);
+          }}
+          onCyclonesChange={setActiveCyclones}
+        />
+
+        {/* 2.5 Historical Offline Model Track Evaluation Layer */}
+        <HistoricalModelTracksControl leafletMap={leafletMap} />
+
         {/* 3. Selected Location Weather Inspector Panel */}
         <LocationWeatherPanel
           location={selectedLocation}
@@ -312,6 +357,20 @@ const LiveMapPage = () => {
           selectedLocation={selectedLocation}
           isOpen={showDataModal}
           onClose={() => setShowDataModal(false)}
+        />
+
+        {/* 5. Meteorological Data Inventory Diagnostic Panel */}
+        <MetDataInventoryPanel
+          isOpen={showMetInventory}
+          onClose={() => setShowMetInventory(false)}
+          windyAPI={windyAPI}
+          allowedOverlays={allowedOverlays}
+          allowedLevels={allowedLevels}
+          activeLayer={activeLayer}
+          activeLevel={activeLevel}
+          activeTimestamp={activeTimestamp}
+          weatherData={weatherData}
+          selectedLocation={selectedLocation}
         />
 
         {/* ── Top-Left: Workstation Status & Action Controls ── */}
@@ -375,6 +434,20 @@ const LiveMapPage = () => {
               <span>Forecast Strip</span>
             </button>
 
+            {/* Met Data Inventory Panel Toggle */}
+            <button
+              onClick={() => setShowMetInventory((prev) => !prev)}
+              className={`pointer-events-auto px-2 py-1 rounded-md shadow flex items-center gap-1 text-xs font-medium backdrop-blur-md border transition-colors cursor-pointer ${
+                showMetInventory
+                  ? 'bg-emerald-700 text-white border-emerald-500'
+                  : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white'
+              }`}
+              title="Meteorological Data Inventory — capability report"
+            >
+              <span className="material-symbols-outlined text-[15px] text-emerald-400">dataset</span>
+              <span className="hidden sm:inline">Met Inventory</span>
+            </button>
+
             {/* Live Cameras Toggle */}
             <button
               onClick={() => setShowCameras((prev) => !prev)}
@@ -427,7 +500,7 @@ const LiveMapPage = () => {
         </div>
 
         {/* ── Top-Right: Fullscreen ── */}
-        <div className="absolute top-3 right-12 z-20 flex items-center gap-1.5">
+        <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5 pointer-events-auto">
           <button
             onClick={handleToggleFullscreen}
             className={`px-2 py-1 rounded-md shadow flex items-center gap-1 transition-colors text-xs font-medium backdrop-blur-md border cursor-pointer ${
@@ -457,6 +530,11 @@ const LiveMapPage = () => {
         <WeatherLegend
           activeLayer={activeLayer}
           activeLevel={activeLevel}
+        />
+
+        {/* ── Cyclone Wind Levels Legend (Bottom-Right) ── */}
+        <CycloneWindLegend
+          activeCyclones={activeCyclones}
         />
 
         {/* ── In-Site Camera Viewer Modal ── */}

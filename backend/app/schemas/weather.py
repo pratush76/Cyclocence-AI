@@ -112,15 +112,21 @@ class CurrentWeather(BaseModel):
     temperature: Optional[float] = None
     apparent_temperature: Optional[float] = None
     humidity: Optional[float] = None
+    dew_point: Optional[float] = None
     pressure_msl: Optional[float] = None
     surface_pressure: Optional[float] = None
     wind_speed: Optional[float] = None
     wind_direction: Optional[float] = None
     wind_gust: Optional[float] = None
+    wind_u: Optional[float] = Field(None, description="U-component of wind (derived from speed+direction)")
+    wind_v: Optional[float] = Field(None, description="V-component of wind (derived from speed+direction)")
+    wind_uv_derived_from: Optional[str] = Field(None, description="Source of wind U/V derivation")
     precipitation: Optional[float] = None
     rain: Optional[float] = None
     cloud_cover: Optional[float] = None
     weather_code: Optional[int] = None
+    visibility: Optional[float] = Field(None, description="Visibility in meters")
+    cape: Optional[float] = Field(None, description="CAPE in J/kg")
 
 
 class HourlyForecast(BaseModel):
@@ -129,6 +135,7 @@ class HourlyForecast(BaseModel):
     temperature: Optional[float] = None
     apparent_temperature: Optional[float] = None
     humidity: Optional[float] = None
+    dew_point: Optional[float] = None
     pressure_msl: Optional[float] = None
     surface_pressure: Optional[float] = None
     wind_speed: Optional[float] = None
@@ -138,6 +145,8 @@ class HourlyForecast(BaseModel):
     rain: Optional[float] = None
     cloud_cover: Optional[float] = None
     weather_code: Optional[int] = None
+    visibility: Optional[float] = Field(None, description="Visibility in meters")
+    cape: Optional[float] = Field(None, description="CAPE in J/kg")
 
 
 class DailyForecast(BaseModel):
@@ -162,6 +171,106 @@ class MarineData(BaseModel):
     wave_height: Optional[float] = None
     wave_direction: Optional[float] = None
     wave_period: Optional[float] = None
+    wind_wave_height: Optional[float] = None
+    wind_wave_direction: Optional[float] = None
+    wind_wave_period: Optional[float] = None
+    swell_wave_height: Optional[float] = None
+    swell_wave_direction: Optional[float] = None
+    swell_wave_period: Optional[float] = None
+    ocean_current_velocity: Optional[float] = None
+    ocean_current_direction: Optional[float] = None
+
+
+class MarineHourlyPoint(BaseModel):
+    """Hourly marine conditions."""
+    time: str
+    wave_height: Optional[float] = None
+    wave_direction: Optional[float] = None
+    wave_period: Optional[float] = None
+    wind_wave_height: Optional[float] = None
+    wind_wave_direction: Optional[float] = None
+    wind_wave_period: Optional[float] = None
+    swell_wave_height: Optional[float] = None
+    swell_wave_direction: Optional[float] = None
+    swell_wave_period: Optional[float] = None
+    ocean_current_velocity: Optional[float] = None
+    ocean_current_direction: Optional[float] = None
+    sea_surface_temperature: Optional[float] = None
+
+
+class MarineResponse(BaseModel):
+    """Response wrapper for /api/weather/marine."""
+    status: str = "ok"
+    latitude: float
+    longitude: float
+    source: ForecastSource
+    is_marine_location: bool = True
+    current: MarineData = Field(default_factory=MarineData)
+    hourly: List[MarineHourlyPoint] = Field(default_factory=list)
+    error: Optional[str] = None
+
+
+class AirQualityCurrent(BaseModel):
+    """Current air quality variables."""
+    time: Optional[str] = None
+    pm10: Optional[float] = None
+    pm2_5: Optional[float] = None
+    carbon_monoxide: Optional[float] = None
+    nitrogen_dioxide: Optional[float] = None
+    sulphur_dioxide: Optional[float] = None
+    ozone: Optional[float] = None
+    european_aqi: Optional[float] = None
+    us_aqi: Optional[float] = None
+
+
+class AirQualityHourly(BaseModel):
+    """Hourly air quality variables."""
+    time: str
+    pm10: Optional[float] = None
+    pm2_5: Optional[float] = None
+    carbon_monoxide: Optional[float] = None
+    nitrogen_dioxide: Optional[float] = None
+    sulphur_dioxide: Optional[float] = None
+    ozone: Optional[float] = None
+    european_aqi: Optional[float] = None
+    us_aqi: Optional[float] = None
+
+
+class AirQualityResponse(BaseModel):
+    """Response wrapper for /api/weather/air-quality."""
+    status: str = "ok"
+    latitude: float
+    longitude: float
+    source: ForecastSource
+    current: AirQualityCurrent = Field(default_factory=AirQualityCurrent)
+    hourly: List[AirQualityHourly] = Field(default_factory=list)
+    error: Optional[str] = None
+
+
+class PressureLevelPoint(BaseModel):
+    """Data at a single pressure level."""
+    level_hpa: int
+    temperature: Optional[float] = None
+    wind_speed: Optional[float] = None
+    wind_direction: Optional[float] = None
+    relative_humidity: Optional[float] = None
+    dew_point: Optional[float] = None
+    geopotential_height: Optional[float] = None
+
+
+class PressureLevelResponse(BaseModel):
+    """Response for pressure-level data endpoint."""
+    status: str = "ok"
+    latitude: float
+    longitude: float
+    time: Optional[str] = None
+    levels: List[PressureLevelPoint] = Field(default_factory=list)
+    available_levels: List[int] = Field(default_factory=list)
+    source: str = "Open-Meteo"
+    model: str = "best_match"
+    retrieved_at: Optional[str] = None
+    cache_status: str = "fresh"
+    error: Optional[str] = None
 
 
 class OpenMeteoForecastResponse(BaseModel):

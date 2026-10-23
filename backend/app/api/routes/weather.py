@@ -10,10 +10,13 @@ from typing import List, Optional
 from fastapi import APIRouter, Body, Query
 
 from app.schemas.weather import (
-    WeatherResponse,
+    AirQualityResponse,
+    MarineResponse,
+    OpenMeteoForecastResponse,
     PointForecastRequest,
     PointForecastResponse,
-    OpenMeteoForecastResponse,
+    PressureLevelResponse,
+    WeatherResponse,
 )
 from app.services.weather_service import weather_service
 from app.utils.validation import validate_coordinates
@@ -115,3 +118,72 @@ async def get_point_forecast_query(
         parameters=param_list,
         levels=level_list,
     )
+
+
+@router.get(
+    "/weather/pressure-levels",
+    response_model=PressureLevelResponse,
+    summary="Pressure-Level Atmospheric Data (Open-Meteo)",
+)
+async def get_pressure_level_data(
+    latitude: float = Query(..., ge=-90.0, le=90.0, description="Latitude"),
+    longitude: float = Query(..., ge=-180.0, le=180.0, description="Longitude"),
+    levels: Optional[str] = Query(
+        None,
+        description="Comma-separated pressure levels in hPa (e.g. '850,500,300'). Defaults to all supported.",
+    ),
+    timezone: str = Query("auto", description="Timezone"),
+) -> PressureLevelResponse:
+    """
+    Retrieve atmospheric data at specified pressure levels.
+
+    Returns temperature, wind speed/direction, relative humidity, dew point,
+    and geopotential height at each requested isobaric level.
+
+    Supported levels: 1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200, 150 hPa.
+    """
+    validate_coordinates(lat=latitude, lon=longitude)
+    level_list = None
+    if levels:
+        level_list = [int(l.strip()) for l in levels.split(",") if l.strip().isdigit()]
+    return await weather_service.get_pressure_level_forecast(
+        latitude, longitude, levels=level_list, timezone_str=timezone
+    )
+
+
+@router.get(
+    "/weather/marine",
+    response_model=MarineResponse,
+    summary="Marine & Ocean Meteorological Forecast (Open-Meteo)",
+)
+async def get_marine_weather(
+    latitude: float = Query(..., ge=-90.0, le=90.0, description="Latitude"),
+    longitude: float = Query(..., ge=-180.0, le=180.0, description="Longitude"),
+    timezone: str = Query("auto", description="Timezone"),
+) -> MarineResponse:
+    """
+    Retrieve real marine meteorological and ocean state data.
+    Provides wave height, period, direction, swell, wind waves, ocean currents,
+    and sea surface temperature.
+    """
+    validate_coordinates(lat=latitude, lon=longitude)
+    return await weather_service.get_marine_forecast(latitude, longitude, timezone)
+
+
+@router.get(
+    "/weather/air-quality",
+    response_model=AirQualityResponse,
+    summary="Air Quality Observations & Forecast (Open-Meteo)",
+)
+async def get_air_quality_data(
+    latitude: float = Query(..., ge=-90.0, le=90.0, description="Latitude"),
+    longitude: float = Query(..., ge=-180.0, le=180.0, description="Longitude"),
+    timezone: str = Query("auto", description="Timezone"),
+) -> AirQualityResponse:
+    """
+    Retrieve atmospheric air quality data.
+    Provides PM2.5, PM10, CO, NO2, SO2, O3, European AQI, and US AQI.
+    """
+    validate_coordinates(lat=latitude, lon=longitude)
+    return await weather_service.get_air_quality(latitude, longitude, timezone)
+
