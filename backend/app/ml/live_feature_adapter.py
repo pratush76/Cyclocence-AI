@@ -38,6 +38,22 @@ from app.ml.dataset import (
 
 logger = logging.getLogger("cyclone_api.live_adapter")
 
+
+def _parse_iso_dt(value: Any) -> Optional[datetime]:
+    """Parse an ISO 8601 timestamp or datetime into UTC-aware datetime if valid."""
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
 # 14 Environmental variable keys (matching training schema)
 ENV_FIELD_NAMES = [
     "environmental_mslp_hpa",
@@ -174,14 +190,20 @@ class LiveFeatureAdapter:
 
             pres_hpa = obs.get("pressure") if obs.get("pressure") is not None else obs.get("pressure_hpa")
 
+            ts_val = obs.get("timestamp") or obs.get("time") or ""
             valid_obs.append({
                 "latitude": lat_f,
                 "longitude": lon_f,
                 "wind_kts": float(wind_kts) if wind_kts is not None and not np.isnan(float(wind_kts)) else np.nan,
                 "wind_kmh": float(wind_kmh) if wind_kmh is not None and not np.isnan(float(wind_kmh)) else np.nan,
                 "pressure_hpa": float(pres_hpa) if pres_hpa is not None and not np.isnan(float(pres_hpa)) else np.nan,
-                "timestamp": obs.get("timestamp") or obs.get("time") or "",
+                "timestamp": ts_val,
+                "_dt": _parse_iso_dt(ts_val),
             })
+
+        # Ensure chronological ordering (oldest -> newest t0) whenever timestamps parse cleanly
+        if len(valid_obs) > 1 and all(o["_dt"] is not None for o in valid_obs):
+            valid_obs.sort(key=lambda o: o["_dt"])
 
         # 2. Check History Requirement (At least 5 points for a 24h window)
         num_valid = len(valid_obs)
@@ -213,15 +235,27 @@ class LiveFeatureAdapter:
             curr_lat = obs_step["latitude"]
             curr_lon = obs_step["longitude"]
 
+            curr_dt = obs_step.get("_dt")
             if idx > 0:
-                prev_lat = window_obs[idx - 1]["latitude"]
-                prev_lon = window_obs[idx - 1]["longitude"]
-                d_hrs = 6.0  # Synoptic step resolution
+                prev_obs = window_obs[idx - 1]
+                prev_lat = prev_obs["latitude"]
+                prev_lon = prev_obs["longitude"]
+                prev_dt = prev_obs.get("_dt")
+                if curr_dt is not None and prev_dt is not None:
+                    diff_h = (curr_dt - prev_dt).total_seconds() / 3600.0
+                    d_hrs = diff_h if diff_h > 0.0 else 6.0
+                else:
+                    d_hrs = 6.0
             elif anchor_obs is not None:
                 # We have a 6th point before t-24h
                 prev_lat = anchor_obs["latitude"]
                 prev_lon = anchor_obs["longitude"]
-                d_hrs = 6.0
+                prev_dt = anchor_obs.get("_dt")
+                if curr_dt is not None and prev_dt is not None:
+                    diff_h = (curr_dt - prev_dt).total_seconds() / 3600.0
+                    d_hrs = diff_h if diff_h > 0.0 else 6.0
+                else:
+                    d_hrs = 6.0
             else:
                 prev_lat = None
                 prev_lon = None

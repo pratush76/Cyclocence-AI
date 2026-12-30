@@ -1,0 +1,88 @@
+{
+  "model_version": "vortex-detector-1.0.0",
+  "generated_at_utc": "2026-12-16T19:45:10.518468+00:00",
+  "dataset_summary": {
+    "total_samples": 56625,
+    "train_samples": 26405,
+    "val_samples": 9964,
+    "test_samples": 20256,
+    "test_unique_storms": 5051,
+    "regime_counts": {
+      "TC_ACTIVE": 25434,
+      "TC_GENESIS_TD": 14835,
+      "BG_QUIET": 4000,
+      "BG_MONSOON_SHEAR": 4000,
+      "BG_DRY_SUBTROPICAL": 4000,
+      "REAL_EXTRATROPICAL_ET": 3551,
+      "REAL_NONDEV_DISTURBANCE": 805
+    }
+  },
+  "physics_baseline_test": {
+    "threshold": 0.45,
+    "precision": 0.9529,
+    "recall": 0.8254,
+    "f1": 0.8846
+  },
+  "ml_detector_test": {
+    "threshold": 0.425,
+    "precision": 0.9747,
+    "recall": 0.9412,
+    "f1": 0.9576,
+    "roc_auc": 0.9776,
+    "pr_auc": 0.9888,
+    "tp": 13597,
+    "fp": 353,
+    "tn": 5456,
+    "fn": 850,
+    "false_positive_rate_by_regime": {
+      "BG_DRY_SUBTROPICAL": 0.0041,
+      "BG_MONSOON_SHEAR": 0.0268,
+      "BG_QUIET": 0.0326,
+      "REAL_EXTRATROPICAL_ET": 0.0889,
+      "REAL_NONDEV_DISTURBANCE": 0.8848
+    },
+    "genesis_weak_td_recall": 0.9516
+  },
+  "test_f1_bootstrap_95ci": [
+    0.9482,
+    0.9669
+  ],
+  "basin_holdout_metrics": {
+    "Eastern Pacific": {
+      "samples": 3652,
+      "precision": 0.9764,
+      "recall": 0.7913,
+      "f1": 0.8741
+    },
+    "North Atlantic": {
+      "samples": 3253,
+      "precision": 0.9518,
+      "recall": 0.9368,
+      "f1": 0.9442
+    },
+    "North Indian Ocean": {
+      "samples": 1322,
+      "precision": 0.9803,
+      "recall": 0.992,
+      "f1": 0.9861
+    },
+    "South Indian Ocean": {
+      "samples": 4912,
+      "precision": 0.9904,
+      "recall": 0.9728,
+      "f1": 0.9815
+    },
+    "South Pacific": {
+      "samples": 1724,
+      "precision": 0.9904,
+      "recall": 0.9833,
+      "f1": 0.9868
+    },
+    "Western Pacific": {
+      "samples": 5393,
+      "precision": 0.9636,
+      "recall": 0.9955,
+      "f1": 0.9793
+    }
+  }
+}

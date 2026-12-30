@@ -9,26 +9,27 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, status
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.exceptions import CycloneAPIError
+from app.core.logging_config import configure_logging
+from app.core.security import SecurityAndRateLimitMiddleware
 
-# Configure structured logging
-logging.basicConfig(
-    level=logging.INFO if not settings.app_debug else logging.DEBUG,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
+# Configure structured console + rotating file logging
+configure_logging(service_name="api")
 logger = logging.getLogger("cyclone_api")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Lifespan event handler: preload ML models on server start."""
+    """Lifespan event handler: preload ML models, initialize SQLite track store, and manage background polling."""
     try:
         from app.ml.prediction_service import prediction_service
         logger.info("FastAPI Lifespan: Preloading Cyclosence ML multi-horizon track models...")
@@ -39,7 +40,31 @@ async def lifespan(app: FastAPI):
             logger.warning("FastAPI Lifespan: ML models not loaded: %s", prediction_service._load_error)
     except Exception as exc:
         logger.error("FastAPI Lifespan: Unexpected error preloading ML models: %s", exc)
-    yield
+
+    if settings.phase8_candidate_shadow_enabled:
+        try:
+            from app.ml.phase8_shadow_service import phase8_shadow_service
+            if phase8_shadow_service.load_candidates():
+                logger.info("FastAPI Lifespan: Phase 8 candidate shadow Track + Intensity bundles preloaded (non-production).")
+        except Exception as exc:
+            logger.warning("FastAPI Lifespan: Phase 8 shadow preload skipped: %s", exc)
+
+    from app.services.polling_scheduler import polling_scheduler
+    from app.services.track_store import track_store
+
+    try:
+        await track_store.initialize()
+        await polling_scheduler.start()
+    except Exception as exc:
+        logger.error("FastAPI Lifespan: Failed starting persistent track store / scheduler: %s", exc)
+
+    try:
+        yield
+    finally:
+        try:
+            await polling_scheduler.stop()
+        except Exception as exc:
+            logger.warning("FastAPI Lifespan: Error during scheduler shutdown: %s", exc)
 
 
 app = FastAPI(
@@ -54,10 +79,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# ── Security Headers & Rate Limiting Middleware (Phase 10) ──
+app.add_middleware(SecurityAndRateLimitMiddleware)
+
 # ── CORS Middleware ──
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
+    allow_origin_regex=settings.effective_cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -115,16 +144,34 @@ async def handle_unexpected_exception(request: Request, exc: Exception) -> JSONR
 # ── Register Routers ──
 app.include_router(api_router)
 
+_DIST_DIR = (Path(__file__).resolve().parent.parent.parent / "dist").resolve()
+if settings.serve_frontend_dist and (_DIST_DIR / "index.html").exists():
+    _ASSETS_DIR = _DIST_DIR / "assets"
+    if _ASSETS_DIR.exists():
+        app.mount("/assets", StaticFiles(directory=str(_ASSETS_DIR)), name="frontend-assets")
 
-@app.get("/", tags=["Root"])
-async def root_redirect():
-    """Welcome endpoint pointing to interactive API documentation."""
-    return {
-        "service": "Cyclone AI Backend API",
-        "version": "1.0.0",
-        "documentation": "/docs",
-        "health_check": "/api/health",
-    }
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa_fallback(full_path: str):
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        candidate = (_DIST_DIR / full_path).resolve()
+        try:
+            candidate.relative_to(_DIST_DIR)
+            if full_path and candidate.is_file():
+                return FileResponse(str(candidate))
+        except ValueError:
+            pass
+        return FileResponse(str(_DIST_DIR / "index.html"))
+else:
+    @app.get("/", tags=["Root"])
+    async def root_redirect():
+        """Welcome endpoint pointing to interactive API documentation."""
+        return {
+            "service": "Cyclone AI Backend API",
+            "version": "1.0.0",
+            "documentation": "/docs",
+            "health_check": "/api/health",
+        }
 
 
 if __name__ == "__main__":

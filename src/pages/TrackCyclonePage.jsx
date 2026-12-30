@@ -1,40 +1,46 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getActiveCyclones, getCycloneTrack } from '../services/api';
+import { getActiveCyclones } from '../services/api';
 
 const TrackCyclonePage = () => {
   const [activeSystems, setActiveSystems] = useState([]);
+  const [disturbances, setDisturbances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
   const [trackTime, setTrackTime] = useState('');
 
-  const loadTrackingData = async () => {
+  const loadTrackingData = async (force = false) => {
     setLoading(true);
     setApiError(null);
     try {
-      const res = await getActiveCyclones();
-      if (!res || res.status === 'UNAVAILABLE' || res.error) {
+      const res = await getActiveCyclones({ force });
+      if (!res || res.status === 'UNAVAILABLE' || !res.available) {
         setApiError(res?.error || 'Backend connection unavailable');
         setActiveSystems([]);
+        setDisturbances([]);
       } else {
         const systems = Array.isArray(res) ? res : (res?.cyclones || []);
         setActiveSystems(systems || []);
+        setDisturbances(Array.isArray(res?.disturbances) ? res.disturbances : []);
       }
+      const now = new Date();
+      setTrackTime(
+        now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST'
+      );
     } catch (err) {
       console.info('Tracking data fetch standby:', err.message);
       setApiError(err.message || 'Network error');
       setActiveSystems([]);
+      setDisturbances([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    const now = new Date();
-    setTrackTime(
-      now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST'
-    );
-    loadTrackingData();
+    loadTrackingData(false);
+    const timer = setInterval(() => loadTrackingData(false), 60000);
+    return () => clearInterval(timer);
   }, []);
 
   return (
@@ -71,7 +77,7 @@ const TrackCyclonePage = () => {
               Backend connection unavailable ({apiError}). Please verify the backend service is running.
             </p>
             <button
-              onClick={loadTrackingData}
+              onClick={() => loadTrackingData(true)}
               disabled={loading}
               className="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded text-label-bold font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
@@ -124,6 +130,21 @@ const TrackCyclonePage = () => {
                 </div>
               );
             })}
+            {disturbances.length > 0 && (
+              <div className="col-span-12 bg-amber-950/10 border border-amber-500/40 rounded p-4">
+                <h4 className="text-xs font-label-mono font-bold uppercase text-amber-600 mb-2">
+                  Developing Disturbances / Invests ({disturbances.length})
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-label-mono">
+                  {disturbances.map((d) => (
+                    <div key={d.id} className="bg-white border border-amber-300/60 rounded px-3 py-2 flex items-center justify-between">
+                      <span className="font-bold text-primary">{d.name || d.id} ({d.basin})</span>
+                      <span className="text-on-surface-variant">{d.status}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="bg-surface-container-lowest border border-outline-variant rounded-DEFAULT p-12 text-center flex flex-col items-center justify-center my-6">

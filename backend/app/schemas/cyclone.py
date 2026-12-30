@@ -28,6 +28,7 @@ class TrackPoint(BaseModel):
     wind_speed: Optional[float] = Field(None, alias="windSpeed", ge=0, description="Wind speed in km/h or knots at this point")
     pressure: Optional[float] = Field(None, description="Atmospheric pressure in hPa at this point")
     classification: Optional[str] = Field(None, description="Intensity classification at this point")
+    normalized_category: Optional[str] = Field(None, alias="normalizedCategory", description="Normalized display tier (TD|TS|STS|TY|STY|UNKNOWN)")
 
 
 class ConePoint(BaseModel):
@@ -69,22 +70,74 @@ class CycloneMovement(BaseModel):
     attribution: str = Field("Official agency report", description="Measurement provenance")
 
 
+class ProviderStatus(BaseModel):
+    """Operational availability and freshness telemetry for a single meteorological provider."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    provider: str
+    status: str = Field(
+        "operational_no_storms",
+        description="operational_warnings | operational_disturbances | operational_no_storms | blocked | timed_out | unavailable",
+    )
+    basins: List[str] = Field(default_factory=list)
+    retrieved_at: str = Field(..., alias="retrievedAt")
+    advisory_issue_time: Optional[str] = Field(None, alias="advisoryIssueTime")
+    active_count: int = Field(0, alias="activeCount")
+    disturbance_count: int = Field(0, alias="disturbanceCount")
+    endpoint: Optional[str] = None
+    detail: Optional[str] = None
+
+
 class Cyclone(BaseModel):
     """Model for active official warning center cyclone telemetry."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     id: str = Field(..., description="Unique cyclone identifier (e.g. EP122026, BOB-01)")
+    canonical_id: Optional[str] = Field(None, alias="canonicalId", description="Normalized WMO-style canonical identifier")
+    original_id: Optional[str] = Field(None, alias="originalId", description="Original agency identifier before canonical normalization")
     name: str = Field(..., description="Cyclone system name (e.g. Lowell, Dana)")
     basin: str = Field("Global", description="Ocean basin e.g. North Indian Ocean, Eastern Pacific, Atlantic")
     status: str = Field("active", description="Current system status e.g. Active, Intensifying, Monitoring")
+    agency: Optional[str] = Field(None, description="Primary reporting meteorological agency")
+    classification_tier: str = Field(
+        "tropical_storm_or_cyclone",
+        alias="classificationTier",
+        description="official_named_cyclone | tropical_storm_or_cyclone | tropical_depression | developing_disturbance | supplementary",
+    )
+    is_disturbance: bool = Field(False, alias="isDisturbance")
+    is_supplementary: bool = Field(False, alias="isSupplementary")
     latitude: float = Field(..., ge=-90.0, le=90.0)
     longitude: float = Field(..., ge=-180.0, le=180.0)
-    wind_speed: Optional[float] = Field(None, alias="windSpeed", ge=0, description="Wind speed in km/h")
+    wind_speed: Optional[float] = Field(None, alias="windSpeed", ge=0, description="Wind speed in km/h (provider native averaging period)")
+    wind_averaging_period: str = Field("1min", alias="windAveragingPeriod", description="Sustained wind averaging period: 1min | 3min | 10min")
+    wind_speed_1min_kmh: Optional[float] = Field(None, alias="windSpeed1minKmh", ge=0, description="Explicit 1-minute equivalent wind speed in km/h when converted")
+    original_wind_value: Optional[float] = Field(None, alias="originalWindValue", ge=0, description="Raw sustained wind numeric value reported by agency before unit conversion")
+    original_wind_unit: Optional[str] = Field(None, alias="originalWindUnit", description="Original wind unit reported by agency (kt | km/h | m/s)")
+    wind_normalization_method: str = Field(
+        "unavailable",
+        alias="windNormalizationMethod",
+        description="direct_1min | wmo_factor_3min_to_1min | wmo_factor_10min_to_1min | agency_classification_only | unavailable",
+    )
+    normalized_category: str = Field(
+        "UNKNOWN",
+        alias="normalizedCategory",
+        description="Normalized display category: TD | TS | STS | TY | STY | UNKNOWN",
+    )
+    normalized_category_label: str = Field(
+        "Unknown Intensity",
+        alias="normalizedCategoryLabel",
+        description="Human-readable normalized display category label",
+    )
+    classification_source: Optional[str] = Field(None, alias="classificationSource", description="Authoritative agency or rule providing intensity classification")
     pressure: Optional[float] = Field(None, description="Central pressure in hPa")
     movement_direction: Optional[str] = Field(None, alias="movementDirection", description="Direction of movement (e.g. NW, 280°)")
     movement_speed_kmh: Optional[float] = Field(None, alias="movementSpeedKmh", description="Translation speed in km/h")
     last_updated: str = Field(..., alias="lastUpdated", description="Timestamp of latest observation (source time)")
+    observation_time: Optional[str] = Field(None, alias="observationTime", description="Valid UTC timestamp of latest meteorological fix")
+    advisory_issue_time: Optional[str] = Field(None, alias="advisoryIssueTime", description="UTC timestamp when agency bulletin/advisory was issued")
+    freshness_status: Optional[str] = Field(None, alias="freshnessStatus", description="Fresh | Aging | Stale Advisory")
     source: str = Field("Official Warning Center", description="Official agency attribution e.g. IMD, NHC, JTWC")
     category: Optional[str] = Field(None, description="Cyclone intensity classification")
     forecast_landfall: Optional[str] = Field(None, alias="forecastLandfall", description="Official landfall advisory if issued")
@@ -114,9 +167,54 @@ class ActiveCyclonesResponse(BaseModel):
     available: bool = Field(True, description="True if upstream warning center feed responded successfully")
     source: Optional[str] = Field("Official Warning Centers", description="Primary data sources queried")
     updated_at: str = Field(..., alias="updatedAt", description="Response generation timestamp")
-    count: Optional[int] = Field(0, description="Number of currently active cyclone systems, null if unavailable")
+    retrieved_at: Optional[str] = Field(None, alias="retrievedAt", description="Backend retrieval UTC timestamp")
+    count: Optional[int] = Field(0, description="Number of currently active cyclone systems matching filter (or global total), null if unavailable")
+    total_active_count: Optional[int] = Field(None, alias="totalActiveCount", description="Unfiltered global count of active official cyclones")
+    disturbance_count: int = Field(0, alias="disturbanceCount", description="Number of active developing disturbances / Invests")
+    intensity_counts: Dict[str, int] = Field(default_factory=dict, alias="intensityCounts", description="Counts across STY, TY, STS, TS, TD, UNKNOWN")
     cyclones: List[Cyclone] = Field(default_factory=list, description="List of active cyclone objects")
+    disturbances: List[Cyclone] = Field(default_factory=list, description="Developing tropical disturbances / Invests kept separate from active cyclones")
+    provider_statuses: Dict[str, ProviderStatus] = Field(
+        default_factory=dict,
+        alias="providerStatuses",
+        description="Per-agency live availability, issue time, and gap telemetry",
+    )
     error: Optional[str] = Field(None, description="Error explanation if unavailable")
+
+
+class IntensityCategorySummary(BaseModel):
+    """Summary bucket for one normalized tropical cyclone display category."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    code: str = Field(..., description="TD | TS | STS | TY | STY")
+    label: str
+    wind_range_label: str = Field(..., alias="windRangeLabel")
+    min_wind_kmh: float = Field(..., alias="minWindKmh")
+    max_wind_kmh: Optional[float] = Field(None, alias="maxWindKmh")
+    color: str
+    count: int = 0
+    storm_ids: List[str] = Field(default_factory=list, alias="stormIds")
+
+
+class IntensitySummaryResponse(BaseModel):
+    """Global multi-intensity live cyclone summary and provider telemetry."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    status: str = Field("OK")
+    available: bool = True
+    updated_at: str = Field(..., alias="updatedAt")
+    retrieved_at: Optional[str] = Field(None, alias="retrievedAt")
+    latest_provider_update: Optional[str] = Field(None, alias="latestProviderUpdate")
+    total_active_cyclones: int = Field(0, alias="totalActiveCyclones")
+    disturbance_count: int = Field(0, alias="disturbanceCount")
+    unknown_intensity_count: int = Field(0, alias="unknownIntensityCount")
+    counts_by_intensity: Dict[str, int] = Field(default_factory=dict, alias="countsByIntensity")
+    categories: List[IntensityCategorySummary] = Field(default_factory=list)
+    basin_counts: Dict[str, int] = Field(default_factory=dict, alias="basinCounts")
+    provider_statuses: Dict[str, ProviderStatus] = Field(default_factory=dict, alias="providerStatuses")
+    wind_normalization_policy: Dict[str, Any] = Field(default_factory=dict, alias="windNormalizationPolicy")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -300,6 +398,21 @@ class CyclonePredictionResponse(BaseModel):
     prediction_generated_at: Optional[str] = Field(None, alias="predictionGeneratedAt", description="Timestamp when prediction was generated")
     observed_track_source: Optional[str] = Field(None, alias="observedTrackSource", description="Source of the observed historical track")
     environmental_source: Optional[str] = Field(None, alias="environmentalSource", description="Source of environmental predictors")
+    environmental_status: Optional[str] = Field(
+        None,
+        alias="environmentalStatus",
+        description="Environmental fetch status: available, partial, timed_out, or unavailable",
+    )
+    environmental_variables_available: Optional[List[str]] = Field(
+        None,
+        alias="environmentalVariablesAvailable",
+        description="Environmental variable keys populated for t0",
+    )
+    environmental_cache_age_seconds: Optional[float] = Field(
+        None,
+        alias="environmentalCacheAgeSeconds",
+        description="Age in seconds when served from location/time-keyed cache",
+    )
     horizons: List[str] = Field(default_factory=lambda: ["6h", "12h", "24h", "48h", "72h"], description="Predicted lead horizons")
     predictions: List[ModelPredictionPoint] = Field(default_factory=list, description="ML predicted trajectory points")
     uncertainty_cone_status: Optional[str] = Field(

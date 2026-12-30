@@ -1,0 +1,535 @@
+{
+  "generated_at_utc": "2026-12-16T19:58:52.854660+00:00",
+  "duration_sec": 680.09,
+  "dataset_audit": {
+    "parquet_rows": 303529,
+    "parquet_cols": 306,
+    "unique_storms": 13265,
+    "split_counts": {
+      "train": 263591,
+      "test": 23005,
+      "val": 16933
+    },
+    "has_ncep_env_t0_rate": 0.1719,
+    "has_sst_t0_rate": 0.2272,
+    "external_reanalysis_status": {
+      "ncep_r1_2008_2026_local": true,
+      "ersst_v5_1998_2026_local": true,
+      "era5_local_files": false,
+      "satellite_ir_microwave_local_files": false,
+      "note": "No fabricated ERA5 or satellite IR values introduced; enhancements built strictly on real NCEP R1 + ERSSTv5 + t0 physical interactions."
+    }
+  },
+  "feature_count_phase10_13": 233,
+  "track_comparison_test_2019_2026": {
+    "6h": {
+      "samples": 22144,
+      "storms": 852,
+      "phase8_baseline": {
+        "mae_km": 35.28,
+        "median_km": 27.72,
+        "rmse_km": 46.02,
+        "p90_km": 68.79
+      },
+      "phase10_13_candidate": {
+        "mae_km": 35.31,
+        "median_km": 27.76,
+        "rmse_km": 45.91,
+        "p90_km": 69.16
+      },
+      "bootstrap_vs_phase8": {
+        "samples": 22144,
+        "storms": 852,
+        "prod_mae_km": 35.28,
+        "cand_mae_km": 35.31,
+        "diff_prod_minus_cand_km": -0.03,
+        "ci95_low_km": -0.11,
+        "ci95_high_km": 0.06,
+        "prob_cand_beats_prod": 0.2375,
+        "statistically_significant_gain": false,
+        "statistically_significant_regression": false
+      },
+      "by_basin": {
+        "Eastern Pacific": {
+          "samples": 3660,
+          "phase8_mae_km": 24.57,
+          "phase10_13_mae_km": 24.65,
+          "delta_p8_minus_p1013_km": -0.07,
+          "ci95_low_km": -0.18,
+          "ci95_high_km": 0.04
+        },
+        "North Atlantic": {
+          "samples": 3407,
+          "phase8_mae_km": 32.02,
+          "phase10_13_mae_km": 31.67,
+          "delta_p8_minus_p1013_km": 0.35,
+          "ci95_low_km": 0.08,
+          "ci95_high_km": 0.62
+        },
+        "North Indian Ocean": {
+          "samples": 1098,
+          "phase8_mae_km": 34.03,
+          "phase10_13_mae_km": 34.18,
+          "delta_p8_minus_p1013_km": -0.14,
+          "ci95_low_km": -0.4,
+          "ci95_high_km": 0.07
+        },
+        "South Indian Ocean": {
+          "samples": 5690,
+          "phase8_mae_km": 36.07,
+          "phase10_13_mae_km": 36.11,
+          "delta_p8_minus_p1013_km": -0.04,
+          "ci95_low_km": -0.2,
+          "ci95_high_km": 0.1
+        },
+        "South Pacific": {
+          "samples": 1999,
+          "phase8_mae_km": 43.02,
+          "phase10_13_mae_km": 43.07,
+          "delta_p8_minus_p1013_km": -0.05,
+          "ci95_low_km": -0.37,
+          "ci95_high_km": 0.22
+        },
+        "Western Pacific": {
+          "samples": 6290,
+          "phase8_mae_km": 40.33,
+          "phase10_13_mae_km": 40.5,
+          "delta_p8_minus_p1013_km": -0.17,
+          "ci95_low_km": -0.35,
+          "ci95_high_km": -0.0
+        }
+      }
+    },
+    "12h": {
+      "samples": 21292,
+      "storms": 838,
+      "phase8_baseline": {
+        "mae_km": 75.39,
+        "median_km": 61.11,
+        "rmse_km": 94.9,
+        "p90_km": 144.72
+      },
+      "phase10_13_candidate": {
+        "mae_km": 75.55,
+        "median_km": 61.38,
+        "rmse_km": 95.09,
+        "p90_km": 144.63
+      },
+      "bootstrap_vs_phase8": {
+        "samples": 21292,
+        "storms": 838,
+        "prod_mae_km": 75.39,
+        "cand_mae_km": 75.55,
+        "diff_prod_minus_cand_km": -0.15,
+        "ci95_low_km": -0.35,
+        "ci95_high_km": 0.07,
+        "prob_cand_beats_prod": 0.08,
+        "statistically_significant_gain": false,
+        "statistically_significant_regression": false
+      },
+      "by_basin": {
+        "Eastern Pacific": {
+          "samples": 3489,
+          "phase8_mae_km": 55.15,
+          "phase10_13_mae_km": 55.06,
+          "delta_p8_minus_p1013_km": 0.09,
+          "ci95_low_km": -0.31,
+          "ci95_high_km": 0.58
+        },
+        "North Atlantic": {
+          "samples": 3260,
+          "phase8_mae_km": 76.08,
+          "phase10_13_mae_km": 76.01,
+          "delta_p8_minus_p1013_km": 0.08,
+          "ci95_low_km": -0.5,
+          "ci95_high_km": 0.74
+        },
+        "North Indian Ocean": {
+          "samples": 1022,
+          "phase8_mae_km": 66.28,
+          "phase10_13_mae_km": 67.52,
+          "delta_p8_minus_p1013_km": -1.24,
+          "ci95_low_km": -1.88,
+          "ci95_high_km": -0.54
+        },
+        "South Indian Ocean": {
+          "samples": 5528,
+          "phase8_mae_km": 75.6,
+          "phase10_13_mae_km": 75.7,
+          "delta_p8_minus_p1013_km": -0.1,
+          "ci95_low_km": -0.49,
+          "ci95_high_km": 0.3
+        },
+        "South Pacific": {
+          "samples": 1921,
+          "phase8_mae_km": 87.93,
+          "phase10_13_mae_km": 87.48,
+          "delta_p8_minus_p1013_km": 0.45,
+          "ci95_low_km": -0.34,
+          "ci95_high_km": 1.37
+        },
+        "Western Pacific": {
+          "samples": 6072,
+          "phase8_mae_km": 84.04,
+          "phase10_13_mae_km": 84.51,
+          "delta_p8_minus_p1013_km": -0.47,
+          "ci95_low_km": -0.9,
+          "ci95_high_km": -0.08
+        }
+      }
+    },
+    "24h": {
+      "samples": 19634,
+      "storms": 815,
+      "phase8_baseline": {
+        "mae_km": 172.53,
+        "median_km": 143.22,
+        "rmse_km": 213.52,
+        "p90_km": 326.76
+      },
+      "phase10_13_candidate": {
+        "mae_km": 173.09,
+        "median_km": 143.66,
+        "rmse_km": 213.98,
+        "p90_km": 327.01
+      },
+      "bootstrap_vs_phase8": {
+        "samples": 19634,
+        "storms": 815,
+        "prod_mae_km": 172.53,
+        "cand_mae_km": 173.09,
+        "diff_prod_minus_cand_km": -0.56,
+        "ci95_low_km": -1.3,
+        "ci95_high_km": 0.08,
+        "prob_cand_beats_prod": 0.0575,
+        "statistically_significant_gain": false,
+        "statistically_significant_regression": false
+      },
+      "by_basin": {
+        "Eastern Pacific": {
+          "samples": 3166,
+          "phase8_mae_km": 126.93,
+          "phase10_13_mae_km": 127.62,
+          "delta_p8_minus_p1013_km": -0.69,
+          "ci95_low_km": -2.03,
+          "ci95_high_km": 0.73
+        },
+        "North Atlantic": {
+          "samples": 2978,
+          "phase8_mae_km": 189.41,
+          "phase10_13_mae_km": 190.6,
+          "delta_p8_minus_p1013_km": -1.19,
+          "ci95_low_km": -2.79,
+          "ci95_high_km": 0.66
+        },
+        "North Indian Ocean": {
+          "samples": 885,
+          "phase8_mae_km": 135.22,
+          "phase10_13_mae_km": 138.78,
+          "delta_p8_minus_p1013_km": -3.55,
+          "ci95_low_km": -5.76,
+          "ci95_high_km": -1.92
+        },
+        "South Indian Ocean": {
+          "samples": 5204,
+          "phase8_mae_km": 170.29,
+          "phase10_13_mae_km": 170.36,
+          "delta_p8_minus_p1013_km": -0.07,
+          "ci95_low_km": -1.35,
+          "ci95_high_km": 1.38
+        },
+        "South Pacific": {
+          "samples": 1773,
+          "phase8_mae_km": 193.77,
+          "phase10_13_mae_km": 193.45,
+          "delta_p8_minus_p1013_km": 0.32,
+          "ci95_low_km": -2.3,
+          "ci95_high_km": 3.61
+        },
+        "Western Pacific": {
+          "samples": 5628,
+          "phase8_mae_km": 190.51,
+          "phase10_13_mae_km": 190.91,
+          "delta_p8_minus_p1013_km": -0.39,
+          "ci95_low_km": -1.83,
+          "ci95_high_km": 0.97
+        }
+      }
+    },
+    "48h": {
+      "samples": 16470,
+      "storms": 754,
+      "phase8_baseline": {
+        "mae_km": 399.64,
+        "median_km": 334.24,
+        "rmse_km": 486.4,
+        "p90_km": 749.45
+      },
+      "phase10_13_candidate": {
+        "mae_km": 400.74,
+        "median_km": 337.47,
+        "rmse_km": 486.77,
+        "p90_km": 743.99
+      },
+      "bootstrap_vs_phase8": {
+        "samples": 16470,
+        "storms": 754,
+        "prod_mae_km": 399.64,
+        "cand_mae_km": 400.74,
+        "diff_prod_minus_cand_km": -1.11,
+        "ci95_low_km": -2.79,
+        "ci95_high_km": 0.67,
+        "prob_cand_beats_prod": 0.105,
+        "statistically_significant_gain": false,
+        "statistically_significant_regression": false
+      },
+      "by_basin": {
+        "Eastern Pacific": {
+          "samples": 2567,
+          "phase8_mae_km": 291.49,
+          "phase10_13_mae_km": 294.05,
+          "delta_p8_minus_p1013_km": -2.57,
+          "ci95_low_km": -5.99,
+          "ci95_high_km": 0.76
+        },
+        "North Atlantic": {
+          "samples": 2445,
+          "phase8_mae_km": 449.0,
+          "phase10_13_mae_km": 452.26,
+          "delta_p8_minus_p1013_km": -3.26,
+          "ci95_low_km": -8.23,
+          "ci95_high_km": 2.75
+        },
+        "North Indian Ocean": {
+          "samples": 663,
+          "phase8_mae_km": 302.01,
+          "phase10_13_mae_km": 304.57,
+          "delta_p8_minus_p1013_km": -2.57,
+          "ci95_low_km": -10.41,
+          "ci95_high_km": 6.0
+        },
+        "South Indian Ocean": {
+          "samples": 4567,
+          "phase8_mae_km": 390.31,
+          "phase10_13_mae_km": 390.07,
+          "delta_p8_minus_p1013_km": 0.24,
+          "ci95_low_km": -2.14,
+          "ci95_high_km": 2.81
+        },
+        "South Pacific": {
+          "samples": 1484,
+          "phase8_mae_km": 445.16,
+          "phase10_13_mae_km": 440.23,
+          "delta_p8_minus_p1013_km": 4.94,
+          "ci95_low_km": -3.24,
+          "ci95_high_km": 11.53
+        },
+        "Western Pacific": {
+          "samples": 4744,
+          "phase8_mae_km": 441.1,
+          "phase10_13_mae_km": 443.28,
+          "delta_p8_minus_p1013_km": -2.19,
+          "ci95_low_km": -5.67,
+          "ci95_high_km": 1.64
+        }
+      }
+    },
+    "72h": {
+      "samples": 13604,
+      "storms": 661,
+      "phase8_baseline": {
+        "mae_km": 628.1,
+        "median_km": 533.92,
+        "rmse_km": 754.85,
+        "p90_km": 1173.89
+      },
+      "phase10_13_candidate": {
+        "mae_km": 627.2,
+        "median_km": 536.34,
+        "rmse_km": 752.98,
+        "p90_km": 1164.39
+      },
+      "bootstrap_vs_phase8": {
+        "samples": 13604,
+        "storms": 661,
+        "prod_mae_km": 628.1,
+        "cand_mae_km": 627.2,
+        "diff_prod_minus_cand_km": 0.9,
+        "ci95_low_km": -2.6,
+        "ci95_high_km": 4.63,
+        "prob_cand_beats_prod": 0.6825,
+        "statistically_significant_gain": false,
+        "statistically_significant_regression": false
+      },
+      "by_basin": {
+        "Eastern Pacific": {
+          "samples": 2047,
+          "phase8_mae_km": 453.11,
+          "phase10_13_mae_km": 458.59,
+          "delta_p8_minus_p1013_km": -5.48,
+          "ci95_low_km": -13.91,
+          "ci95_high_km": 1.87
+        },
+        "North Atlantic": {
+          "samples": 1974,
+          "phase8_mae_km": 685.88,
+          "phase10_13_mae_km": 688.3,
+          "delta_p8_minus_p1013_km": -2.42,
+          "ci95_low_km": -13.73,
+          "ci95_high_km": 8.46
+        },
+        "North Indian Ocean": {
+          "samples": 489,
+          "phase8_mae_km": 479.9,
+          "phase10_13_mae_km": 472.73,
+          "delta_p8_minus_p1013_km": 7.17,
+          "ci95_low_km": -11.35,
+          "ci95_high_km": 24.04
+        },
+        "South Indian Ocean": {
+          "samples": 3955,
+          "phase8_mae_km": 611.04,
+          "phase10_13_mae_km": 609.18,
+          "delta_p8_minus_p1013_km": 1.86,
+          "ci95_low_km": -3.49,
+          "ci95_high_km": 8.12
+        },
+        "South Pacific": {
+          "samples": 1223,
+          "phase8_mae_km": 710.87,
+          "phase10_13_mae_km": 709.1,
+          "delta_p8_minus_p1013_km": 1.77,
+          "ci95_low_km": -14.24,
+          "ci95_high_km": 18.02
+        },
+        "Western Pacific": {
+          "samples": 3916,
+          "phase8_mae_km": 700.33,
+          "phase10_13_mae_km": 696.43,
+          "delta_p8_minus_p1013_km": 3.9,
+          "ci95_low_km": -2.46,
+          "ci95_high_km": 11.34
+        }
+      }
+    }
+  },
+  "intensity_comparison_test_2019_2026": {
+    "6h": {
+      "samples": 20822,
+      "phase8_baseline": {
+        "wind_mae_kmh": 6.31,
+        "wind_rmse_kmh": 9.04,
+        "category_accuracy": 0.8432,
+        "macro_f1": 0.8415,
+        "q10_q90_raw_coverage": 0.8004,
+        "pressure_mae_hpa": 2.16
+      },
+      "phase10_13_candidate": {
+        "wind_mae_kmh": 6.3,
+        "wind_rmse_kmh": 9.04,
+        "reg_category_accuracy": 0.8433,
+        "reg_macro_f1": 0.8423,
+        "direct_clf_category_accuracy": 0.8491,
+        "direct_clf_macro_f1": 0.8468,
+        "q10_q90_conformal_margin_kmh": 0.0,
+        "q10_q90_conformal_coverage": 0.7959,
+        "pressure_mae_hpa": 2.15
+      }
+    },
+    "12h": {
+      "samples": 19971,
+      "phase8_baseline": {
+        "wind_mae_kmh": 10.71,
+        "wind_rmse_kmh": 15.36,
+        "category_accuracy": 0.7449,
+        "macro_f1": 0.7371,
+        "q10_q90_raw_coverage": 0.7688,
+        "pressure_mae_hpa": 3.69
+      },
+      "phase10_13_candidate": {
+        "wind_mae_kmh": 10.68,
+        "wind_rmse_kmh": 15.33,
+        "reg_category_accuracy": 0.7436,
+        "reg_macro_f1": 0.7364,
+        "direct_clf_category_accuracy": 0.7424,
+        "direct_clf_macro_f1": 0.7372,
+        "q10_q90_conformal_margin_kmh": 0.45,
+        "q10_q90_conformal_coverage": 0.7936,
+        "pressure_mae_hpa": 3.7
+      }
+    },
+    "24h": {
+      "samples": 18326,
+      "phase8_baseline": {
+        "wind_mae_kmh": 17.9,
+        "wind_rmse_kmh": 25.31,
+        "category_accuracy": 0.5974,
+        "macro_f1": 0.5754,
+        "q10_q90_raw_coverage": 0.7552,
+        "pressure_mae_hpa": 6.48
+      },
+      "phase10_13_candidate": {
+        "wind_mae_kmh": 18.05,
+        "wind_rmse_kmh": 25.38,
+        "reg_category_accuracy": 0.5924,
+        "reg_macro_f1": 0.5698,
+        "direct_clf_category_accuracy": 0.597,
+        "direct_clf_macro_f1": 0.586,
+        "q10_q90_conformal_margin_kmh": 1.38,
+        "q10_q90_conformal_coverage": 0.7926,
+        "pressure_mae_hpa": 6.52,
+        "ri_24h_evaluation": {
+          "positive_rate_test": 0.0473,
+          "pr_auc": 0.2797,
+          "precision_at_0_70": 0.2718,
+          "recall_at_0_70": 0.4279,
+          "warning_grade_validated": false
+        }
+      }
+    },
+    "48h": {
+      "samples": 15187,
+      "phase8_baseline": {
+        "wind_mae_kmh": 27.73,
+        "wind_rmse_kmh": 37.95,
+        "category_accuracy": 0.4432,
+        "macro_f1": 0.409,
+        "q10_q90_raw_coverage": 0.7321,
+        "pressure_mae_hpa": 10.48
+      },
+      "phase10_13_candidate": {
+        "wind_mae_kmh": 27.95,
+        "wind_rmse_kmh": 37.95,
+        "reg_category_accuracy": 0.4397,
+        "reg_macro_f1": 0.401,
+        "direct_clf_category_accuracy": 0.4639,
+        "direct_clf_macro_f1": 0.4289,
+        "q10_q90_conformal_margin_kmh": 3.32,
+        "q10_q90_conformal_coverage": 0.7996,
+        "pressure_mae_hpa": 10.59
+      }
+    },
+    "72h": {
+      "samples": 12378,
+      "phase8_baseline": {
+        "wind_mae_kmh": 33.08,
+        "wind_rmse_kmh": 44.51,
+        "category_accuracy": 0.3715,
+        "macro_f1": 0.3319,
+        "q10_q90_raw_coverage": 0.7008,
+        "pressure_mae_hpa": 12.8
+      },
+      "phase10_13_candidate": {
+        "wind_mae_kmh": 33.29,
+        "wind_rmse_kmh": 44.37,
+        "reg_category_accuracy": 0.368,
+        "reg_macro_f1": 0.3265,
+        "direct_clf_category_accuracy": 0.4038,
+        "direct_clf_macro_f1": 0.347,
+        "q10_q90_conformal_margin_kmh": 6.53,
+        "q10_q90_conformal_coverage": 0.8016,
+        "pressure_mae_hpa": 12.75
+      }
+    }
+  }
+}

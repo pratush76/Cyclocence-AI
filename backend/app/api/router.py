@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.routes import alerts, cameras, cyclone, health, historical, meteorology, model, weather
+from app.api.routes import alerts, cameras, cyclone, health, historical, meteorology, model, system, weather
 from app.schemas.cyclone import ActiveCyclonesResponse
 
 api_router = APIRouter(prefix="/api")
@@ -19,6 +19,7 @@ api_router.include_router(alerts.router)
 api_router.include_router(historical.router)
 api_router.include_router(cameras.router)
 api_router.include_router(meteorology.router)
+api_router.include_router(system.router)
 
 # Plural route alias /api/cyclones/active
 api_router.add_api_route(

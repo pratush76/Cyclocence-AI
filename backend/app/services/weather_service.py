@@ -9,6 +9,7 @@ Never returns fake or synthetic weather values.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import time
@@ -42,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 # ── In-Memory Cache with Entry Timestamp ──
 _forecast_cache: Dict[str, Tuple[float, OpenMeteoForecastResponse]] = {}
+_pressure_cache: Dict[str, Tuple[float, PressureLevelResponse]] = {}
 _MAX_CACHE_ENTRIES = 300
 
 
@@ -172,6 +174,268 @@ PRESSURE_LEVEL_VARS = [
 class WeatherService:
     """Service for retrieving real meteorological data from Open-Meteo."""
 
+    def __init__(self) -> None:
+        self._http_client: Optional[httpx.AsyncClient] = None
+        self._client_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._last_success_mono: Optional[float] = None
+        self._last_error_mono: Optional[float] = None
+
+    def _record_probe(self, succeeded: bool) -> None:
+        now_m = time.monotonic()
+        if succeeded:
+            self._last_success_mono = now_m
+        else:
+            self._last_error_mono = now_m
+
+    def get_runtime_health(self, ttl_seconds: float = 1800.0) -> str:
+        """
+        Return real Open-Meteo operational state without blocking /api/health:
+          - 'available': at least one Open-Meteo request succeeded within ttl_seconds
+          - 'unavailable': latest Open-Meteo request failed within ttl_seconds without newer success
+          - 'not_monitored': no live Open-Meteo check has occurred yet in this process
+        """
+        now_m = time.monotonic()
+        ok_recent = self._last_success_mono is not None and (now_m - self._last_success_mono) <= ttl_seconds
+        err_recent = self._last_error_mono is not None and (now_m - self._last_error_mono) <= ttl_seconds
+        if ok_recent and (not err_recent or self._last_success_mono >= self._last_error_mono):  # type: ignore[operator]
+            return "available"
+        if err_recent and (self._last_success_mono is None or self._last_error_mono > self._last_success_mono):  # type: ignore[operator]
+            return "unavailable"
+        return "not_monitored"
+
+    def _get_http_client(self) -> httpx.AsyncClient:
+        """Return a pooled AsyncClient bound to the active event loop."""
+        loop = asyncio.get_running_loop()
+        if (
+            self._http_client is None
+            or self._http_client.is_closed
+            or self._client_loop is not loop
+        ):
+            self._http_client = httpx.AsyncClient(
+                limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+                headers={"Accept": "application/json"},
+            )
+            self._client_loop = loop
+        return self._http_client
+
+    async def _fetch_with_retry(
+        self,
+        url: str,
+        params: Dict[str, Any],
+        max_retries: int = 2,
+        timeout: float = 10.0,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch JSON with pooled connections, retry logic, and timeout."""
+        client = self._get_http_client()
+        for attempt in range(max_retries + 1):
+            try:
+                response = await client.get(url, params=params, timeout=timeout)
+                if response.status_code == 200:
+                    self._record_probe(True)
+                    return response.json()
+                elif response.status_code == 400:
+                    logger.warning(f"[Weather] Open-Meteo 400 Bad Request: {response.text}")
+                    self._record_probe(False)
+                    return None
+                else:
+                    logger.warning(
+                        f"[Weather] Open-Meteo HTTP {response.status_code} (attempt {attempt + 1}/{max_retries + 1})"
+                    )
+            except (httpx.TimeoutException, httpx.ConnectError, httpx.RequestError) as exc:
+                logger.warning(f"[Weather] Request error (attempt {attempt + 1}): {exc}")
+                if attempt < max_retries:
+                    await asyncio.sleep(0.4)
+            except Exception as exc:
+                logger.error(f"[Weather] Unexpected error: {exc}")
+                self._record_probe(False)
+                return None
+        self._record_probe(False)
+        return None
+
+    async def _fetch_json_within_budget(
+        self,
+        url: str,
+        params: Dict[str, Any],
+        source_label: str,
+        deadline: float,
+        max_retries: int = 1,
+    ) -> Tuple[Optional[Dict[str, Any]], str]:
+        """
+        Fetch JSON cleanly within an overall monotonic deadline using the pooled AsyncClient.
+        Returns (json_dict_or_None, 'ok' | 'timed_out' | 'unavailable').
+        """
+        client = self._get_http_client()
+        last_status = "unavailable"
+        for attempt in range(max_retries + 1):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.15:
+                logger.warning(f"[Weather] {source_label} budget exhausted before attempt {attempt + 1}")
+                return None, "timed_out"
+            try:
+                resp = await client.get(url, params=params, timeout=max(0.2, min(4.0, remaining)))
+                if resp.status_code == 200:
+                    self._record_probe(True)
+                    return resp.json(), "ok"
+                if 400 <= resp.status_code < 500:
+                    logger.warning(f"[Weather] {source_label} HTTP {resp.status_code}")
+                    self._record_probe(False)
+                    return None, "unavailable"
+                logger.warning(f"[Weather] {source_label} HTTP {resp.status_code} (attempt {attempt + 1})")
+                last_status = "unavailable"
+            except httpx.TimeoutException as exc:
+                logger.warning(f"[Weather] {source_label} timed out (attempt {attempt + 1}): {exc}")
+                last_status = "timed_out"
+            except (httpx.ConnectError, httpx.RequestError) as exc:
+                logger.warning(f"[Weather] {source_label} connection error (attempt {attempt + 1}): {exc}")
+                last_status = "unavailable"
+            except Exception as exc:
+                logger.error(f"[Weather] {source_label} unexpected error: {exc}")
+                return None, "unavailable"
+
+            if attempt < max_retries:
+                sleep_dur = min(0.25, (deadline - time.monotonic()) - 0.15)
+                if sleep_dur <= 0.0:
+                    break
+                await asyncio.sleep(sleep_dur)
+
+        self._record_probe(False)
+        return None, last_status
+
+    async def get_cyclone_env_snapshot(
+        self,
+        latitude: float,
+        longitude: float,
+        timeout_budget_seconds: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """
+        Fetch minimal UTC surface, 850/500 hPa isobaric, and marine SST fields concurrently
+        using a single pooled HTTP client under a strict monotonic deadline.
+        Never fabricates missing values; returns explicit per-source statuses.
+        """
+        budget = float(timeout_budget_seconds if timeout_budget_seconds is not None else settings.env_fetch_budget_seconds)
+        deadline = time.monotonic() + max(0.3, budget)
+        retrieved_iso = datetime.now(timezone.utc).isoformat()
+
+        surface_params = {
+            "latitude": latitude,
+            "longitude": longitude,
+            "current": "pressure_msl,surface_pressure,precipitation",
+            "timezone": "UTC",
+        }
+        pressure_params = {
+            "latitude": latitude,
+            "longitude": longitude,
+            "hourly": (
+                "temperature_850hPa,relative_humidity_850hPa,"
+                "wind_speed_850hPa,wind_direction_850hPa,geopotential_height_850hPa,"
+                "wind_speed_500hPa,wind_direction_500hPa,geopotential_height_500hPa"
+            ),
+            "forecast_days": 1,
+            "forecast_hours": 1,
+            "wind_speed_unit": "kmh",
+            "timezone": "UTC",
+        }
+        marine_params = {
+            "latitude": latitude,
+            "longitude": longitude,
+            "current": "sea_surface_temperature",
+            "timezone": "UTC",
+        }
+
+        surface_res, pressure_res, marine_res = await asyncio.gather(
+            self._fetch_json_within_budget(settings.open_meteo_base_url, surface_params, "Open-Meteo Surface", deadline),
+            self._fetch_json_within_budget(settings.open_meteo_base_url, pressure_params, "Open-Meteo 850/500hPa", deadline),
+            self._fetch_json_within_budget(settings.open_meteo_marine_url, marine_params, "Open-Meteo Marine SST", deadline),
+        )
+
+        surf_json, surf_status = surface_res
+        pl_json, pl_status = pressure_res
+        mar_json, mar_status = marine_res
+
+        env_dict: Dict[str, Any] = {}
+        valid_times: List[str] = []
+
+        if surf_status == "ok" and surf_json and isinstance(surf_json.get("current"), dict):
+            cur = surf_json["current"]
+            if cur.get("time"):
+                valid_times.append(str(cur["time"]))
+            if cur.get("pressure_msl") is not None:
+                env_dict["environmental_mslp_hpa"] = float(cur["pressure_msl"])
+            if cur.get("surface_pressure") is not None:
+                env_dict["surface_pressure_hpa"] = float(cur["surface_pressure"])
+            if cur.get("precipitation") is not None:
+                env_dict["precipitation_mm"] = float(cur["precipitation"])
+
+        if mar_status == "ok" and mar_json and isinstance(mar_json.get("current"), dict):
+            mcur = mar_json["current"]
+            if mcur.get("time"):
+                valid_times.append(str(mcur["time"]))
+            if mcur.get("sea_surface_temperature") is not None:
+                env_dict["sst_c"] = float(mcur["sea_surface_temperature"])
+
+        if pl_status == "ok" and pl_json and isinstance(pl_json.get("hourly"), dict):
+            hourly = pl_json["hourly"]
+            times = hourly.get("time", [])
+            if times:
+                valid_times.append(str(times[0]))
+
+            def _first(var_name: str) -> Optional[float]:
+                arr = hourly.get(var_name, [])
+                if arr and arr[0] is not None:
+                    return float(arr[0])
+                return None
+
+            def _wind_uv(ws_kmh: Optional[float], wd_deg: Optional[float]) -> Tuple[Optional[float], Optional[float]]:
+                if ws_kmh is None or wd_deg is None:
+                    return None, None
+                ws_ms = ws_kmh / 3.6
+                wd_rad = math.radians(wd_deg)
+                return (-ws_ms * math.sin(wd_rad), -ws_ms * math.cos(wd_rad))
+
+            u850, v850 = _wind_uv(_first("wind_speed_850hPa"), _first("wind_direction_850hPa"))
+            if u850 is not None and v850 is not None:
+                env_dict["u850_ms"] = u850
+                env_dict["v850_ms"] = v850
+            if (t850 := _first("temperature_850hPa")) is not None:
+                env_dict["t850_c"] = t850
+            if (rh850 := _first("relative_humidity_850hPa")) is not None:
+                env_dict["rh850_pct"] = rh850
+            if (z850 := _first("geopotential_height_850hPa")) is not None:
+                env_dict["z850_m"] = z850
+
+            u500, v500 = _wind_uv(_first("wind_speed_500hPa"), _first("wind_direction_500hPa"))
+            if u500 is not None and v500 is not None:
+                env_dict["u500_ms"] = u500
+                env_dict["v500_ms"] = v500
+            if (z500 := _first("geopotential_height_500hPa")) is not None:
+                env_dict["z500_m"] = z500
+
+            if u850 is not None and v850 is not None and u500 is not None and v500 is not None:
+                env_dict["vertical_wind_shear_kts"] = math.hypot(u500 - u850, v500 - v850) * 1.94384
+
+        source_statuses = {
+            "surface": surf_status,
+            "pressure_levels": pl_status,
+            "marine": mar_status,
+        }
+        ok_count = sum(1 for st in source_statuses.values() if st == "ok")
+        if ok_count == len(source_statuses) and env_dict:
+            overall_status = "available"
+        elif ok_count > 0 and env_dict:
+            overall_status = "partial"
+        elif any(st == "timed_out" for st in source_statuses.values()):
+            overall_status = "timed_out"
+        else:
+            overall_status = "unavailable"
+
+        return {
+            "status": overall_status,
+            "env_dict": env_dict if env_dict else None,
+            "sources": source_statuses,
+            "valid_time": valid_times[0] if valid_times else None,
+            "retrieved_at": retrieved_iso,
+        }
+
     async def get_forecast(
         self,
         latitude: float,
@@ -282,36 +546,6 @@ class WeatherService:
         except Exception as err:
             logger.debug(f"[Weather] Marine data not available for ({latitude}, {longitude}): {err}")
         return MarineData()
-
-    async def _fetch_with_retry(
-        self,
-        url: str,
-        params: Dict[str, Any],
-        max_retries: int = 2,
-        timeout: float = 10.0,
-    ) -> Optional[Dict[str, Any]]:
-        """Fetch JSON with retry logic and timeout."""
-        for attempt in range(max_retries + 1):
-            try:
-                async with httpx.AsyncClient(timeout=timeout) as client:
-                    response = await client.get(url, params=params)
-                    if response.status_code == 200:
-                        return response.json()
-                    elif response.status_code == 400:
-                        logger.warning(f"[Weather] Open-Meteo 400 Bad Request: {response.text}")
-                        return None
-                    else:
-                        logger.warning(
-                            f"[Weather] Open-Meteo HTTP {response.status_code} (attempt {attempt + 1}/{max_retries + 1})"
-                        )
-            except (httpx.TimeoutException, httpx.ConnectError, httpx.RequestError) as exc:
-                logger.warning(f"[Weather] Request error (attempt {attempt + 1}): {exc}")
-                if attempt < max_retries:
-                    time.sleep(0.5)
-            except Exception as exc:
-                logger.error(f"[Weather] Unexpected error: {exc}")
-                return None
-        return None
 
     def _parse_forecast_response(
         self,
@@ -579,6 +813,15 @@ class WeatherService:
             )
 
         # Build parameter list: variable_level format for Open-Meteo
+        p_cache_key = f"{round(latitude, 2)}:{round(longitude, 2)}:{','.join(map(str, target_levels))}:{timezone_str}"
+        p_entry = _pressure_cache.get(p_cache_key)
+        if p_entry is not None:
+            p_cached_at, p_cached_resp = p_entry
+            if (time.time() - p_cached_at) < settings.env_cache_ttl_seconds:
+                p_cached_resp.cache_status = "cached"
+                return p_cached_resp
+            del _pressure_cache[p_cache_key]
+
         hourly_vars = []
         for var in PRESSURE_LEVEL_VARS:
             for lvl in target_levels:
@@ -648,7 +891,7 @@ class WeatherService:
             if has_data:
                 available.append(lvl)
 
-        return PressureLevelResponse(
+        pl_response = PressureLevelResponse(
             status="ok",
             latitude=latitude,
             longitude=longitude,
@@ -660,6 +903,11 @@ class WeatherService:
             retrieved_at=retrieval_iso,
             cache_status="fresh",
         )
+        if len(_pressure_cache) >= _MAX_CACHE_ENTRIES:
+            oldest_k = min(_pressure_cache, key=lambda k: _pressure_cache[k][0])
+            del _pressure_cache[oldest_k]
+        _pressure_cache[p_cache_key] = (time.time(), pl_response)
+        return pl_response
 
     async def get_marine_forecast(
         self,

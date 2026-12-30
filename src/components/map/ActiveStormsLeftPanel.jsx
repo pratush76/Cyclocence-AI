@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import StormStrengthGraph, { getStormLevel } from './StormStrengthGraph';
+import { classifyStormIntensity, INTENSITY_LEVELS } from '../../utils/cycloneTrackUtils';
 
 /**
  * ActiveStormsLeftPanel
@@ -13,24 +14,80 @@ import StormStrengthGraph, { getStormLevel } from './StormStrengthGraph';
  */
 const ActiveStormsLeftPanel = ({
   cyclones = [],
+  allCyclones = null,
+  disturbances = [],
+  aiCandidates = [],
+  providerStatuses = {},
+  storageStatus = null,
+  intensitySummary = null,
+  selectedIntensity = null,
+  onSelectIntensity = () => {},
+  showDisturbances = false,
+  onToggleDisturbances = () => {},
+  showAiCandidates = false,
+  onToggleAiCandidates = () => {},
   selectedStormId = null,
+  selectedAiCandidateId = null,
   onSelectStorm = () => {},
+  onSelectAiCandidate = () => {},
   onFocusStorm = () => {},
   onShowActiveCyclones = () => {},
   onReturnToIndia = () => {},
   feedStatus = 'LIVE',
   lastRefreshed = null,
+  lastAttempted = null,
+  nextRefreshAt = null,
   onRefresh = () => {},
   loading = false,
   apiError = null,
-  isLayerEnabled = false,
+  isLayerEnabled = true,
   onToggleLayer = () => {},
   className = '',
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
+  const inventoryCyclones = Array.isArray(allCyclones) ? allCyclones : cyclones;
+
+  const countsByTier = useMemo(() => {
+    const counts = { STY: 0, TY: 0, STS: 0, TS: 0, TD: 0, UNKNOWN: 0 };
+    if (inventoryCyclones.length > 0) {
+      inventoryCyclones.forEach((storm) => {
+        const code = classifyStormIntensity(storm).code;
+        counts[code in counts ? code : 'UNKNOWN'] += 1;
+      });
+      return counts;
+    }
+    const apiCounts = intensitySummary?.countsByIntensity || intensitySummary?.counts_by_intensity;
+    if (apiCounts && typeof apiCounts === 'object') {
+      Object.keys(counts).forEach((k) => {
+        counts[k] = Number(apiCounts[k] || 0);
+      });
+    }
+    return counts;
+  }, [inventoryCyclones, intensitySummary]);
+
   // Find currently selected storm object or default to first
-  const selectedStorm = cyclones.find((c) => c.id === selectedStormId) || cyclones[0] || null;
+  const selectedStorm =
+    cyclones.find((c) => c.id === selectedStormId) ||
+    inventoryCyclones.find((c) => c.id === selectedStormId) ||
+    disturbances.find((d) => d.id === selectedStormId) ||
+    cyclones[0] ||
+    inventoryCyclones[0] ||
+    null;
+
+  const providerEntries = Object.values(providerStatuses || {});
+  const schedulerRunning = Boolean(storageStatus?.scheduler?.running);
+  const storedObsCount = storageStatus?.counts?.observedFixes ?? null;
+  const pollLookup = useMemo(() => {
+    const map = {};
+    const list = storageStatus?.providers;
+    if (Array.isArray(list)) {
+      list.forEach((p) => {
+        if (p?.provider) map[p.provider] = p;
+      });
+    }
+    return map;
+  }, [storageStatus]);
 
   return (
     <div
@@ -61,7 +118,13 @@ const ActiveStormsLeftPanel = ({
             {isLayerEnabled ? `${cyclones.length} ON` : 'OFF'}
           </span>
           <span
-            className={`w-2 h-2 rounded-full ${feedStatus === 'LIVE' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`}
+            className={`w-2 h-2 rounded-full ${
+              feedStatus === 'LIVE'
+                ? 'bg-emerald-400 animate-pulse'
+                : feedStatus === 'OFFLINE'
+                  ? 'bg-rose-400'
+                  : 'bg-amber-400'
+            }`}
             title={`Feed Status: ${feedStatus}`}
           />
           <span className="material-symbols-outlined text-[16px] text-slate-400 group-hover:text-slate-200">
@@ -96,13 +159,19 @@ const ActiveStormsLeftPanel = ({
                   className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-bold flex items-center gap-1 border ${
                     feedStatus === 'LIVE'
                       ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60'
-                      : 'bg-amber-950/80 text-amber-300 border-amber-700/60'
+                      : feedStatus === 'OFFLINE'
+                        ? 'bg-rose-950/80 text-rose-300 border-rose-700/60'
+                        : 'bg-amber-950/80 text-amber-300 border-amber-700/60'
                   }`}
                   title={lastRefreshed ? `Updated: ${lastRefreshed.toLocaleTimeString()}` : `Feed: ${feedStatus}`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      feedStatus === 'LIVE' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                      feedStatus === 'LIVE'
+                        ? 'bg-emerald-400 animate-pulse'
+                        : feedStatus === 'OFFLINE'
+                          ? 'bg-rose-400'
+                          : 'bg-amber-400'
                     }`}
                   />
                   <span>{feedStatus}</span>
@@ -174,14 +243,103 @@ const ActiveStormsLeftPanel = ({
             </button>
           </div>
 
+          {/* ── 5-LEVEL CYCLONE INTENSITY DASHBOARD & FILTER ── */}
+          {isLayerEnabled && !apiError && (
+            <div className="bg-slate-950/75 border border-slate-800/90 rounded-lg p-2 flex flex-col gap-1 shrink-0">
+              <div className="flex items-center justify-between text-[9px] font-mono text-slate-400 px-0.5">
+                <span className="font-bold uppercase tracking-wider text-slate-300">
+                  INTENSITY TIERS (1-MIN EQ.)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSelectIntensity(null)}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer transition-colors ${
+                    !selectedIntensity
+                      ? 'bg-sky-600/30 text-sky-200 border-sky-500/60'
+                      : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white'
+                  }`}
+                  title="Show all intensity categories"
+                >
+                  ALL ({inventoryCyclones.length})
+                </button>
+              </div>
+              <div className="space-y-0.5">
+                {INTENSITY_LEVELS.map((tier) => {
+                  const cnt = countsByTier[tier.code] || 0;
+                  const isActiveFilter = selectedIntensity === tier.code;
+                  return (
+                    <button
+                      key={tier.code}
+                      type="button"
+                      onClick={() => onSelectIntensity(tier.code)}
+                      aria-pressed={isActiveFilter}
+                      className={`w-full px-1.5 py-1 rounded flex items-center justify-between text-left transition-all cursor-pointer border ${
+                        isActiveFilter
+                          ? `${tier.bg} ${tier.border} ring-1 ring-white/40`
+                          : 'bg-slate-900/50 border-transparent hover:bg-slate-800/70 hover:border-slate-700/80'
+                      }`}
+                      title={`Filter ${tier.label} (${tier.rangeLabel})`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: tier.color }}
+                        />
+                        <span className={`text-[9px] font-mono font-extrabold w-7 shrink-0 ${tier.text}`}>
+                          {tier.code}
+                        </span>
+                        <span className="text-[10px] text-slate-200 truncate font-medium">
+                          {tier.label}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[9px] font-mono text-slate-400">
+                          {tier.rangeLabel}
+                        </span>
+                        <span
+                          className={`min-w-[18px] text-center px-1 rounded text-[9px] font-mono font-bold ${
+                            cnt > 0 ? `${tier.bg} ${tier.text} border ${tier.border}` : 'bg-slate-900 text-slate-500'
+                          }`}
+                        >
+                          {cnt}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+                {countsByTier.UNKNOWN > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectIntensity('UNKNOWN')}
+                    aria-pressed={selectedIntensity === 'UNKNOWN'}
+                    className={`w-full px-1.5 py-0.5 rounded flex items-center justify-between text-left transition-all cursor-pointer border ${
+                      selectedIntensity === 'UNKNOWN'
+                        ? 'bg-slate-700/60 border-slate-400'
+                        : 'bg-slate-900/40 border-transparent hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <span className="text-[9px] font-mono text-slate-300">UNKNOWN • Wind missing</span>
+                    <span className="text-[9px] font-mono font-bold text-slate-300 px-1 rounded bg-slate-800">
+                      {countsByTier.UNKNOWN}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Active Storms Scrollable List or Clean Offline / Disabled State */}
           <div className="flex flex-col gap-1.5 overflow-hidden shrink-0">
             <div className="flex items-center justify-between text-[10px] text-slate-400 px-0.5">
               <span className="font-semibold uppercase tracking-wider font-mono">
-                MONITORED SYSTEMS
+                {selectedIntensity ? `SYSTEMS (${selectedIntensity})` : 'MONITORED SYSTEMS'}
               </span>
               <span className="font-mono text-slate-500">
-                {isLayerEnabled ? `${cyclones.length} active` : 'LAYER OFF'}
+                {isLayerEnabled
+                  ? selectedIntensity
+                    ? `${cyclones.length} of ${inventoryCyclones.length}`
+                    : `${cyclones.length} active`
+                  : 'LAYER OFF'}
               </span>
             </div>
 
@@ -221,17 +379,30 @@ const ActiveStormsLeftPanel = ({
             ) : cyclones.length === 0 ? (
               <div className="text-center py-4 px-2 bg-slate-950/50 border border-slate-800/80 rounded-lg">
                 <div className="text-xl mb-1">🌊</div>
-                <div className="text-xs font-bold text-slate-300">0 Active Tropical Storms</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">
-                  Global warning centers report clear conditions in monitored basins.
+                <div className="text-xs font-bold text-slate-300">
+                  {selectedIntensity ? `0 Active ${selectedIntensity} Systems` : '0 Active Tropical Storms'}
                 </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  {selectedIntensity
+                    ? `No currently active systems match the ${selectedIntensity} tier.`
+                    : 'Global warning centers report clear conditions in monitored basins.'}
+                </div>
+                {selectedIntensity && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectIntensity(null)}
+                    className="mt-2 px-2.5 py-1 rounded text-[10px] font-mono font-bold bg-sky-900/60 text-sky-200 border border-sky-600/60 hover:bg-sky-800 cursor-pointer"
+                  >
+                    Show All Categories ({inventoryCyclones.length})
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="max-h-44 sm:max-h-48 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+              <div className="max-h-40 sm:max-h-44 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
                 {cyclones.map((storm) => {
                   const isSel = selectedStormId === storm.id;
                   const windKmh = storm.wind_speed ?? storm.windSpeed;
-                  const level = getStormLevel(windKmh);
+                  const level = getStormLevel(windKmh, storm);
                   const pastPointsCount = (storm.past_track || storm.pastTrack || []).length;
 
                   return (
@@ -306,6 +477,155 @@ const ActiveStormsLeftPanel = ({
               </div>
             )}
           </div>
+
+          {/* ── DEVELOPING DISTURBANCES (SEPARATE FROM NAMED CYCLONES) ── */}
+          {isLayerEnabled && disturbances.length > 0 && (
+            <div className="pt-1.5 border-t border-slate-800/90 flex flex-col gap-1 shrink-0">
+              <div className="flex items-center justify-between text-[10px] px-0.5">
+                <span className="font-mono font-semibold uppercase text-amber-300/90">
+                  DEVELOPING DISTURBANCES ({disturbances.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleDisturbances}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border cursor-pointer ${
+                    showDisturbances
+                      ? 'bg-amber-950/70 text-amber-200 border-amber-600/60'
+                      : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                  }`}
+                >
+                  {showDisturbances ? 'SHOWN' : 'HIDDEN'}
+                </button>
+              </div>
+              <div className="max-h-24 overflow-y-auto space-y-1 pr-0.5 custom-scrollbar">
+                {disturbances.map((dist) => (
+                  <div
+                    key={dist.id}
+                    onClick={() => {
+                      if (!showDisturbances) onToggleDisturbances();
+                      onSelectStorm(dist.id);
+                      onFocusStorm(dist);
+                    }}
+                    className="px-2 py-1 rounded border border-amber-900/50 bg-slate-950/60 hover:bg-slate-800/60 cursor-pointer flex items-center justify-between text-[10px]"
+                  >
+                    <span className="font-bold text-amber-200 truncate">{dist.name || dist.id}</span>
+                    <span className="font-mono text-slate-400 truncate max-w-[115px]">{dist.basin}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── UNCONFIRMED AI VORTEX CANDIDATES (INDEPENDENT RESEARCH LAYER) ── */}
+          {isLayerEnabled && (
+            <div className="pt-1.5 border-t border-slate-800/90 flex flex-col gap-1 shrink-0">
+              <div className="flex items-center justify-between text-[10px] px-0.5">
+                <span className="font-mono font-semibold uppercase text-cyan-300/90">
+                  AI POTENTIAL VORTICES ({aiCandidates.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleAiCandidates}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border cursor-pointer ${
+                    showAiCandidates
+                      ? 'bg-cyan-950/70 text-cyan-200 border-cyan-500/60'
+                      : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                  }`}
+                >
+                  {showAiCandidates ? 'SHOWN' : 'HIDDEN'}
+                </button>
+              </div>
+              {aiCandidates.length > 0 ? (
+                <div className="max-h-24 overflow-y-auto space-y-1 pr-0.5 custom-scrollbar">
+                  {aiCandidates.map((cand) => {
+                    const confPct = Math.round(Number(cand.detectionConfidence || 0) * 100);
+                    return (
+                      <div
+                        key={cand.candidateId}
+                        onClick={() => {
+                          if (!showAiCandidates) onToggleAiCandidates();
+                          onSelectAiCandidate(cand.candidateId);
+                        }}
+                        className={`px-2 py-1 rounded border cursor-pointer flex items-center justify-between text-[10px] ${
+                          selectedAiCandidateId === cand.candidateId
+                            ? 'border-cyan-400 bg-cyan-950/60'
+                            : 'border-cyan-900/50 bg-slate-950/60 hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold font-mono text-cyan-200 truncate block">{cand.candidateId}</span>
+                          <span className="text-[9px] text-slate-400">{cand.lifecycleStatus} • {cand.basin}</span>
+                        </div>
+                        <span className="font-mono text-cyan-300 font-bold shrink-0">{confPct}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-[9px] font-mono text-slate-500 px-0.5">
+                  No active unconfirmed AI circulations outside official basins.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* ── GLOBAL PROVIDER COVERAGE & CONTINUOUS MONITORING TELEMETRY ── */}
+          {isLayerEnabled && (providerEntries.length > 0 || storageStatus) && (
+            <div className="pt-1.5 border-t border-slate-800/80 flex flex-col gap-1.5 shrink-0">
+              <div className="flex items-center justify-between text-[9px] font-mono text-slate-400">
+                <span className={schedulerRunning ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                  {schedulerRunning ? '● SCHEDULER ACTIVE' : '○ SCHEDULER STANDBY'}
+                </span>
+                <span>
+                  {storedObsCount != null ? `${storedObsCount} DB fixes` : ''}
+                  {nextRefreshAt ? ` • Next ${nextRefreshAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                </span>
+              </div>
+              {lastRefreshed || lastAttempted ? (
+                <div className="flex items-center justify-between text-[8.5px] font-mono text-slate-500">
+                  <span>Last OK: {lastRefreshed ? lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}</span>
+                  <span>Tried: {lastAttempted ? lastAttempted.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}</span>
+                </div>
+              ) : null}
+              {providerEntries.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {providerEntries.map((ps) => {
+                    const st = String(ps.status || '').toLowerCase();
+                    const isOp = st.startsWith('operational');
+                    const pollInfo = pollLookup[ps.provider];
+                    const shortName = (ps.provider || '')
+                      .replace('NOAA NHC', 'NHC')
+                      .replace('US Navy JTWC', 'JTWC')
+                      .replace('IMD RSMC New Delhi', 'IMD')
+                      .replace('JMA RSMC Tokyo', 'JMA')
+                      .replace('Australian BoM', 'BoM')
+                      .replace('Météo-France RSMC La Réunion', 'MFR')
+                      .replace('RSMC Nadi / Fiji', 'Nadi')
+                      .replace('GDACS (Supplementary)', 'GDACS')
+                      .replace('CIRA RAMMB (Supplementary)', 'CIRA');
+                    const timingNote = pollInfo
+                      ? ` | LastOK: ${pollInfo.lastSuccessAt || 'never'} | LastTry: ${pollInfo.lastAttemptAt || '—'}`
+                      : '';
+                    return (
+                      <span
+                        key={ps.provider}
+                        title={`${ps.provider}: ${ps.status}${ps.detail ? ` — ${ps.detail}` : ''}${timingNote}`}
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono border ${
+                          isOp
+                            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60'
+                            : st === 'blocked'
+                            ? 'bg-rose-950/60 text-rose-300 border-rose-800/60'
+                            : 'bg-slate-900 text-amber-300/90 border-slate-700'
+                        }`}
+                      >
+                        {shortName}:{isOp ? 'OK' : st === 'blocked' ? '403' : 'UNAVAIL'}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* ── SECTION 4: STORM STRENGTH GRAPH (Only when layer is active) ── */}
           {isLayerEnabled && selectedStorm && (

@@ -1,24 +1,11 @@
 import React, { useMemo } from 'react';
+import {
+  classifyStormIntensity,
+  INTENSITY_LEVELS,
+} from '../../utils/cycloneTrackUtils';
 
-/**
- * 5-level cyclone wind speed thresholds and color tokens.
- * Aligns strictly with Cyclosence meteorological standards.
- */
-const WIND_LEVELS = [
-  { code: 'STY', name: 'SUPER TYPHOON', min: 185, color: '#a855f7', bg: 'bg-purple-500/20', text: 'text-purple-300', border: 'border-purple-500/40' },
-  { code: 'TY',  name: 'TYPHOON',       min: 118, color: '#ef4444', bg: 'bg-red-500/20',    text: 'text-red-300',    border: 'border-red-500/40' },
-  { code: 'STS', name: 'SEVERE TROPICAL STORM', min: 89, color: '#f97316', bg: 'bg-orange-500/20', text: 'text-orange-300', border: 'border-orange-500/40' },
-  { code: 'TS',  name: 'TROPICAL STORM', min: 62, color: '#eab308', bg: 'bg-yellow-500/20', text: 'text-yellow-300', border: 'border-yellow-500/40' },
-  { code: 'TD',  name: 'TROPICAL DEPRESSION', min: 0, color: '#06b6d4', bg: 'bg-cyan-500/20', text: 'text-cyan-300', border: 'border-cyan-500/40' },
-];
-
-export function getStormLevel(windKmh) {
-  const w = Number(windKmh) || 0;
-  if (w >= 185) return WIND_LEVELS[0];
-  if (w >= 118) return WIND_LEVELS[1];
-  if (w >= 89)  return WIND_LEVELS[2];
-  if (w >= 62)  return WIND_LEVELS[3];
-  return WIND_LEVELS[4];
+export function getStormLevel(windKmh, storm = null) {
+  return storm ? classifyStormIntensity(storm) : classifyStormIntensity(windKmh);
 }
 
 /**
@@ -77,14 +64,14 @@ const StormStrengthGraph = ({ storm }) => {
   }, [storm]);
 
   const currentWind = useMemo(() => {
-    if (!storm) return 0;
+    if (!storm) return null;
     const direct = storm.wind_speed ?? storm.windSpeed;
     if (direct != null && Number.isFinite(Number(direct))) return Number(direct);
     if (pastPoints.length > 0) return pastPoints[pastPoints.length - 1].windKmh;
-    return 0;
+    return null;
   }, [storm, pastPoints]);
 
-  const currentLevel = useMemo(() => getStormLevel(currentWind), [currentWind]);
+  const currentLevel = useMemo(() => getStormLevel(currentWind, storm), [currentWind, storm]);
 
   // Compute SVG coordinates
   const chart = useMemo(() => {
@@ -338,7 +325,7 @@ const StormStrengthGraph = ({ storm }) => {
             className="text-xs font-extrabold mt-0.5"
             style={{ color: currentLevel.color }}
           >
-            {currentWind ? `${Math.round(currentWind)} km/h` : '—'}
+            {currentWind != null ? `${Math.round(currentWind)} km/h` : '—'}
           </span>
         </div>
       </div>

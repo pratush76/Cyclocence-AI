@@ -1,19 +1,14 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import StormStrengthGraph, { getStormLevel } from './StormStrengthGraph';
-
-/**
- * Formats ISO timestamp to concise UTC string.
- */
-function formatTimeUtc(isoStr) {
-  if (!isoStr) return 'Standby';
-  try {
-    const d = new Date(isoStr);
-    if (isNaN(d.getTime())) return isoStr;
-    return d.toUTCString().replace('GMT', 'UTC');
-  } catch (_) {
-    return isoStr;
-  }
-}
+import {
+  formatCoords,
+  formatTimeUtc,
+  formatWindAveragingLabel,
+  normalizeCandidateForecastTrack,
+  normalizeMlForecastTrack,
+  normalizeObservedTrack,
+  normalizeOfficialForecastTrack,
+} from '../../utils/cycloneTrackUtils';
 
 /**
  * Computes human-friendly observation freshness (relative age).
@@ -300,6 +295,8 @@ function computeRiskAssessment(windKmh, storm) {
 const SelectedStormRightDrawer = ({
   storm = null,
   predictions = null,
+  candidatePredictions = null,
+  persistedHistory = null,
   loadingPredictions = false,
   onClose = () => {},
   onFocus = () => {},
@@ -307,25 +304,61 @@ const SelectedStormRightDrawer = ({
 }) => {
   const [showGraph, setShowGraph] = useState(false);
 
+  const pastTrack = storm?.past_track || storm?.pastTrack || [];
+  const forecastTrack = storm?.forecast_track || storm?.forecastTrack || [];
+
+  const intensityProgression = useMemo(() => {
+    const dbHist = persistedHistory?.intensityHistory;
+    if (Array.isArray(dbHist) && dbHist.length > 0) {
+      return dbHist;
+    }
+    const derived = [];
+    let prev = null;
+    for (const pt of pastTrack) {
+      const ptCode = pt.normalized_category || pt.normalizedCategory || null;
+      if (!ptCode || ptCode === 'UNKNOWN') continue;
+      if (ptCode !== prev) {
+        derived.push({
+          timestamp: pt.timestamp,
+          normalizedCategory: ptCode,
+          officialClassification: pt.classification || storm?.category,
+          windSpeed: pt.wind_speed ?? pt.windSpeed ?? null,
+          previousCategory: prev,
+          transitionType: prev ? 'CHANGED' : 'INITIAL',
+        });
+        prev = ptCode;
+      }
+    }
+    return derived;
+  }, [persistedHistory, pastTrack, storm?.category]);
+
   if (!storm) return null;
 
   const windKmh = storm.wind_speed ?? storm.windSpeed;
   const windKt = windKmh != null && !isNaN(windKmh) ? Math.round(Number(windKmh) / 1.852) : null;
-  const level = getStormLevel(windKmh);
-  const pastTrack = storm.past_track || storm.pastTrack || [];
-  const forecastTrack = storm.forecast_track || storm.forecastTrack || [];
+  const norm1minKmh = storm.wind_speed_1min_kmh ?? storm.windSpeed1minKmh ?? null;
+  const normMethod = storm.wind_normalization_method ?? storm.windNormalizationMethod ?? null;
+  const origWindVal = storm.original_wind_value ?? storm.originalWindValue ?? null;
+  const origWindUnit = storm.original_wind_unit ?? storm.originalWindUnit ?? null;
+  const level = getStormLevel(windKmh, storm);
 
   const basinScale = getBasinClassificationScale(storm.basin);
+  const observedPoints = normalizeObservedTrack(storm);
+  const officialForecast = normalizeOfficialForecastTrack(storm);
+  const mlForecast = normalizeMlForecastTrack(storm, predictions);
+  const candForecast = normalizeCandidateForecastTrack(storm, candidatePredictions);
   const observedTrend = computeObservedTrend(pastTrack, windKmh);
   const forecastTrend = computeForecastTrend(forecastTrack, windKmh);
   const risk = computeRiskAssessment(windKmh, storm);
   const freshness = computeFreshness(storm.last_updated || storm.lastUpdated);
 
-  const hasPreds =
-    predictions &&
-    predictions.available &&
-    Array.isArray(predictions.predictions) &&
-    predictions.predictions.length > 0;
+  const hasPreds = mlForecast.available;
+  const hasCandPreds = candForecast.available;
+  const envTimedOut = Boolean(
+    mlForecast.environmentalSource &&
+      (mlForecast.environmentalSource.toLowerCase().includes('timed out') ||
+        mlForecast.environmentalSource.toLowerCase().includes('missing'))
+  );
 
   return (
     <aside
@@ -383,16 +416,24 @@ const SelectedStormRightDrawer = ({
 
           <div className="flex items-center justify-between text-xs">
             <div className="flex flex-col">
-              <span className="text-[10px] text-slate-400">Officially Reported Category:</span>
+              <span className="text-[10px] text-slate-400">Official Provider Category:</span>
               <span className="text-xs font-bold text-white">
-                {storm.category || 'Tropical Cyclone'}
+                {storm.category || 'Official Tropical System'}
+              </span>
+              <span className="text-[9px] font-mono text-slate-400 mt-0.5">
+                Display Tier: <span className={level.text}>{level.code} ({level.label || level.name})</span>
               </span>
             </div>
             <div className="flex flex-col items-end">
               <span className="text-[10px] text-slate-400">Basin Standard:</span>
-              <span className="text-[10px] font-mono text-slate-300 font-medium">
+              <span className="text-[10px] font-mono text-slate-300 font-medium text-right">
                 {basinScale}
               </span>
+              {(storm.classification_source || storm.classificationSource) && (
+                <span className="text-[9px] font-mono text-sky-300 mt-0.5">
+                  By: {storm.classification_source || storm.classificationSource}
+                </span>
+              )}
             </div>
           </div>
         </section>
@@ -429,8 +470,14 @@ const SelectedStormRightDrawer = ({
                 )}
               </div>
               <span className="text-[8px] text-slate-500 font-mono mt-0.5">
-                1 knot = 1.852 km/h
+                {formatWindAveragingLabel(storm)}
+                {origWindVal != null && origWindUnit ? ` • Raw: ${origWindVal} ${origWindUnit}` : ''}
               </span>
+              {norm1minKmh != null && (
+                <span className="text-[8px] text-sky-400/90 font-mono mt-0.5">
+                  1-min eq: {Math.round(norm1minKmh)} km/h ({normMethod || 'normalized'})
+                </span>
+              )}
             </div>
 
             <div className="bg-slate-900/80 border border-slate-800/70 rounded p-2 flex flex-col">
@@ -455,7 +502,7 @@ const SelectedStormRightDrawer = ({
                 Center Coordinates
               </span>
               <span className="text-[11px] font-bold text-slate-200 mt-0.5">
-                {Number(storm.latitude).toFixed(2)}°N, {Number(storm.longitude).toFixed(2)}°E
+                {formatCoords(storm.latitude, storm.longitude)}
               </span>
             </div>
 
@@ -476,9 +523,25 @@ const SelectedStormRightDrawer = ({
             <div className="flex items-center justify-between">
               <span>Observation UTC:</span>
               <span className="text-slate-200 font-sans font-medium">
-                {formatTimeUtc(storm.last_updated || storm.lastUpdated)}
+                {formatTimeUtc(storm.observation_time || storm.observationTime || storm.last_updated || storm.lastUpdated)}
               </span>
             </div>
+            {(storm.advisory_issue_time || storm.advisoryIssueTime) && (
+              <div className="flex items-center justify-between">
+                <span>Advisory Issued UTC:</span>
+                <span className="text-slate-300 font-sans font-medium">
+                  {formatTimeUtc(storm.advisory_issue_time || storm.advisoryIssueTime)}
+                </span>
+              </div>
+            )}
+            {(storm.original_id || storm.originalId) && (storm.original_id || storm.originalId) !== storm.id && (
+              <div className="flex items-center justify-between">
+                <span>Agency ID / Tier:</span>
+                <span className="text-slate-300 font-mono">
+                  {storm.original_id || storm.originalId} • {storm.classification_tier || storm.classificationTier || 'official'}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span>Authoritative Feed:</span>
               <span className="text-sky-300 font-semibold font-sans">{storm.source || 'Warning Center'}</span>
@@ -544,6 +607,34 @@ const SelectedStormRightDrawer = ({
               {forecastTrend.hasForecast ? forecastTrend.trendSummary : forecastTrend.text}
             </div>
           </div>
+
+          {/* Historical Intensity Classification Progression */}
+          {intensityProgression.length > 0 && (
+            <div className="bg-slate-900/80 border border-slate-800 rounded p-2 flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] text-slate-400 font-sans uppercase font-semibold">
+                  Historical Intensity Progression
+                </span>
+                <span className="text-[9px] font-mono text-sky-300">
+                  {intensityProgression.length} stage(s)
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1 text-[9px] font-mono">
+                {intensityProgression.map((step, idx) => (
+                  <React.Fragment key={`${step.timestamp}-${step.normalizedCategory}-${idx}`}>
+                    {idx > 0 && <span className="text-slate-500">→</span>}
+                    <span
+                      className="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+                      title={`${formatTimeUtc(step.timestamp)} | ${step.officialClassification || step.normalizedCategory}${step.windSpeed != null ? ` (${Math.round(step.windSpeed)} km/h)` : ''}`}
+                    >
+                      <strong>{step.normalizedCategory}</strong>
+                      {step.windSpeed != null ? ` ${Math.round(step.windSpeed)}km/h` : ''}
+                    </span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Embedded History Chart (When toggled) */}
           {showGraph && (
@@ -628,36 +719,94 @@ const SelectedStormRightDrawer = ({
           </div>
         </section>
 
-        {/* ══ SECTION E: OBSERVED & AGENCY FORECAST TRACK SUMMARY ══ */}
-        <section className="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2.5 flex flex-col gap-1.5">
+        {/* ══ SECTION E: OBSERVED & OFFICIAL AGENCY FORECAST TRACK ══ */}
+        <section className="bg-slate-950/70 border border-slate-800/80 rounded-lg p-2.5 flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-[9px] font-bold text-slate-400 uppercase font-mono tracking-wider">
-              SECTION E — TRACK SUMMARY
+              SECTION E — OBSERVED & OFFICIAL TRACKS
             </span>
             <div className="flex items-center gap-1.5 text-[9px] font-mono font-bold">
-              <span className="text-sky-400">{pastTrack.length} OBSERVED</span>
+              <span className="text-amber-300">{observedPoints.length} OBS</span>
+              {persistedHistory?.totalFixes > 0 && (
+                <>
+                  <span>•</span>
+                  <span className="text-emerald-400" title="Persisted historical fixes stored in SQLite WAL archive">
+                    {persistedHistory.totalFixes} DB
+                  </span>
+                </>
+              )}
               <span>•</span>
-              <span className={forecastTrack.length > 0 ? 'text-rose-400' : 'text-slate-500'}>
-                {forecastTrack.length} OFFICIAL FC
+              <span className={officialForecast.waypoints.length > 0 ? 'text-rose-400' : 'text-slate-500'}>
+                {officialForecast.waypoints.length} OFFICIAL FC
               </span>
             </div>
           </div>
+
           <div className="text-[10px] text-slate-300 font-sans leading-relaxed">
-            Sequential best-track observation fixes verified from official warning bulletins.
+            Chronological observations verified from <span className="text-sky-300 font-semibold">{storm.source || 'Official Warning Center'}</span>.
           </div>
-          <div className="text-[10px] text-slate-400 font-mono flex items-center justify-between bg-slate-900/60 px-2 py-1 rounded border border-slate-800/50">
-            <span>First: {pastTrack[0]?.timestamp || 'Origin'}</span>
-            <span>Latest: {pastTrack[pastTrack.length - 1]?.timestamp || 'Current'}</span>
+
+          <div className="text-[9.5px] text-slate-400 font-mono bg-slate-900/60 px-2 py-1.5 rounded border border-slate-800/50 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500">First Fix:</span>
+              <span className="text-slate-200">{formatTimeUtc(observedPoints[0]?.timestamp)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500">Latest Fix (t0):</span>
+              <span className="text-slate-200">{formatTimeUtc(observedPoints[observedPoints.length - 1]?.timestamp || storm.last_updated || storm.lastUpdated)}</span>
+            </div>
+          </div>
+
+          {/* Official Agency Forecast Waypoints */}
+          <div className="pt-1 border-t border-slate-800/80 space-y-1.5">
+            <div className="flex items-center justify-between text-[9px] font-mono">
+              <span className="font-bold text-rose-300 uppercase">Official Agency Forecast</span>
+              {officialForecast.issueTime && (
+                <span className="text-slate-500">Issued: {formatTimeUtc(officialForecast.issueTime)}</span>
+              )}
+            </div>
+
+            {officialForecast.waypoints.length > 0 ? (
+              <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5 custom-scrollbar font-mono text-[9.5px]">
+                {officialForecast.waypoints.map((pt, idx) => (
+                  <div
+                    key={`${pt.classification}-${idx}`}
+                    className="flex items-center justify-between bg-rose-950/20 border border-rose-900/40 rounded px-2 py-1 gap-2"
+                  >
+                    <div className="flex flex-col">
+                      <span className="text-rose-300 font-bold">{pt.classification}</span>
+                      <span className="text-slate-400 text-[8.5px]">{formatTimeUtc(pt.timestamp)}</span>
+                    </div>
+                    <div className="flex flex-col items-end">
+                      <span className="text-slate-100 font-semibold">{formatCoords(pt.lat, pt.lon)}</span>
+                      <span className="text-slate-400 text-[8.5px]">
+                        {pt.windSpeed != null ? `${Math.round(pt.windSpeed)} km/h (${Math.round(pt.windSpeed / 1.852)} kt)` : 'Wind n/a'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[10px] text-slate-400 font-sans italic">
+                Official forecast coordinates unavailable in current agency bulletin.
+              </div>
+            )}
+
+            {officialForecast.coneCoords.length < 3 && (
+              <div className="text-[8.5px] text-slate-500 font-mono italic">
+                * Official uncertainty cone omitted (not supplied in feed)
+              </div>
+            )}
           </div>
         </section>
 
         {/* ══ SECTION F: CYCLOSENCE MODEL FORECAST ══ */}
         <section className="bg-purple-950/30 border border-purple-800/60 rounded-lg p-2.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
+              <span className={`w-2 h-2 rounded-full ${hasPreds ? 'bg-purple-400 animate-pulse' : 'bg-slate-500'}`}></span>
               <span className="text-[10px] font-bold text-purple-200 uppercase font-mono tracking-wider">
-                SECTION F — CYCLOSENCE MODEL FORECAST
+                SECTION F — CYCLOSENCE ML FORECAST
               </span>
             </div>
             <span
@@ -670,58 +819,231 @@ const SelectedStormRightDrawer = ({
               {loadingPredictions
                 ? 'COMPUTING...'
                 : hasPreds
-                ? '5 HORIZONS ACTIVE'
-                : 'UNAVAILABLE'}
+                ? `${mlForecast.waypoints.length}/5 HORIZONS (${mlForecast.status})`
+                : (predictions?.status || 'UNAVAILABLE')}
             </span>
           </div>
 
           {hasPreds ? (
             <div className="space-y-2">
-              {/* 5-Horizon Milestone Grid */}
-              <div className="grid grid-cols-5 gap-1 text-center font-mono">
-                {predictions.predictions.map((p) => (
+              {/* ML Forecast Waypoint List with Coordinates, Horizons, and Target Valid Times */}
+              <div className="space-y-1 font-mono text-[9.5px]">
+                {mlForecast.waypoints.map((p) => (
                   <div
                     key={p.horizon}
-                    className="bg-slate-950/80 border border-purple-900/60 rounded p-1 flex flex-col items-center"
+                    className="flex items-center justify-between bg-slate-950/80 border border-purple-900/60 rounded px-2 py-1 gap-2"
                   >
-                    <div className="text-[9px] font-bold text-purple-300">
-                      +{p.horizon || p.horizonHours + 'h'}
+                    <div className="flex flex-col">
+                      <span className="text-purple-300 font-bold">+{p.horizon}</span>
+                      <span className="text-slate-400 text-[8.5px]">{formatTimeUtc(p.targetTimestamp)}</span>
                     </div>
-                    <div className="text-[10px] text-white font-extrabold">
-                      {Number(p.latitude).toFixed(1)}°
-                    </div>
-                    <div className="text-[8px] text-slate-400">
-                      {Number(p.longitude).toFixed(1)}°
+                    <div className="flex flex-col items-end">
+                      <span className="text-white font-bold">{formatCoords(p.lat, p.lon)}</span>
+                      {p.displacementLat != null && p.displacementLon != null && (
+                        <span className="text-slate-400 text-[8.5px]">
+                          ΔLat {p.displacementLat > 0 ? '+' : ''}{p.displacementLat}°, ΔLon {p.displacementLon > 0 ? '+' : ''}{p.displacementLon}°
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
 
-              {/* Provenance & Architecture Specs */}
+              {mlForecast.missingHorizons.length > 0 && (
+                <div className="text-[9px] font-mono text-amber-300">
+                  Unavailable horizons: {mlForecast.missingHorizons.map((h) => `+${h}`).join(', ')}
+                </div>
+              )}
+
+              {/* Provenance, Origin, Generation Time & Separate Environmental Status */}
               <div className="text-[9px] text-slate-400 font-mono space-y-0.5 pt-1 border-t border-purple-900/50">
                 <div className="flex items-center justify-between">
-                  <span>Model: {predictions.model?.name || 'CyclosenceTrackEnsemble'}</span>
-                  <span>v{predictions.model?.version || '3.2.0'}</span>
+                  <span>Model: {predictions?.model?.name || 'CyclosenceTrackEnsemble'}</span>
+                  <span>v{predictions?.model?.version || '3.2.0'} (211 feat)</span>
                 </div>
-                <div className="flex items-center justify-between text-slate-500">
-                  <span>Features: 211 Features</span>
-                  <span>Env: {predictions.environmentalSource || 'Open-Meteo GFS/IFS'}</span>
+                <div className="flex items-center justify-between">
+                  <span>Origin (t0):</span>
+                  <span className="text-slate-300">
+                    {mlForecast.origin ? formatCoords(mlForecast.origin[0], mlForecast.origin[1]) : '—'} • {formatTimeUtc(mlForecast.forecastOrigin)}
+                  </span>
                 </div>
-                {predictions.generatedAt && (
-                  <div className="text-slate-500">
-                    Generated: {formatTimeUtc(predictions.generatedAt)}
+                {mlForecast.predictionGeneratedAt && (
+                  <div className="flex items-center justify-between">
+                    <span>Generated:</span>
+                    <span className="text-slate-300">{formatTimeUtc(mlForecast.predictionGeneratedAt)}</span>
                   </div>
                 )}
+                <div className="flex items-center justify-between gap-2">
+                  <span>Env Inputs:</span>
+                  <span className={envTimedOut ? 'text-amber-300 font-semibold text-right' : 'text-emerald-300 text-right'}>
+                    {envTimedOut
+                      ? 'Timed Out (Inferred via learned historical split paths)'
+                      : (mlForecast.environmentalSource || 'Open-Meteo GFS/IFS')}
+                  </span>
+                </div>
                 <div className="text-amber-400/90 italic pt-0.5">
-                  * Uncertainty cone unavailable (point displacement regression)
+                  * Production v3.2.0 point displacement regression only
                 </div>
               </div>
             </div>
           ) : (
             <div className="text-[10px] text-slate-400 font-sans italic py-1">
-              {predictions?.reason || 'Model forecast standby or insufficient history (< 24h).'}
+              {predictions?.reason || 'Model forecast standby or insufficient historical observations (< 5 sequential points).'}
             </div>
           )}
+
+          {/* ── Candidate Phase 8 Track & Intensity Shadow Section (Explicitly Non-Production / Non-Official) ── */}
+          <div className="mt-2 pt-2 border-t border-teal-800/50 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${hasCandPreds ? 'bg-teal-400' : 'bg-slate-600'}`}></span>
+                <span className="text-[10px] font-bold text-teal-200 uppercase font-mono tracking-wider">
+                  CANDIDATE AI TRACK &amp; INTENSITY ({candForecast.candidateModelVersion})
+                </span>
+              </div>
+              <span className="text-[8.5px] font-mono px-1.5 py-0.5 rounded bg-teal-950 text-teal-300 border border-teal-700/70 font-bold">
+                SHADOW CANDIDATE
+              </span>
+            </div>
+
+            {hasCandPreds ? (
+              <div className="space-y-1.5 font-mono text-[9px]">
+                <div className="bg-slate-950/75 border border-teal-900/50 rounded p-1.5 text-slate-300 space-y-0.5">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Observed Wind (t0):</span>
+                    <span className="text-white font-semibold">
+                      {candForecast.observedWindAtT0?.originalWindKmh != null
+                        ? `${Math.round(candForecast.observedWindAtT0.originalWindKmh)} km/h (${candForecast.observedWindAtT0.originalAveragingPeriod})`
+                        : 'N/A'}
+                      {candForecast.observedWindAtT0?.normalized1minKmh != null &&
+                        ` → ${Math.round(candForecast.observedWindAtT0.normalized1minKmh)} km/h 1-min (${candForecast.observedWindAtT0.normalizedCategory})`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Env &amp; OOD Monitor:</span>
+                    <span className={candForecast.environmentalAssessment?.oodCount > 0 ? 'text-amber-300 font-bold' : 'text-teal-300'}>
+                      {candForecast.environmentalAssessment?.status || candForecast.environmentalStatus || 'standby'}
+                      {candForecast.environmentalAssessment?.oodCount > 0 ? ` (${candForecast.environmentalAssessment.oodCount} OOD var)` : ''}
+                    </span>
+                  </div>
+                </div>
+
+                {candForecast.waypoints.map((cw) => {
+                  const isLimited = cw.historicalSkillLabel.includes('Limited');
+                  const isModerate = cw.historicalSkillLabel.includes('Moderate');
+                  const skillBadgeClass = isLimited
+                    ? 'bg-amber-950/80 text-amber-300 border-amber-700/70'
+                    : isModerate
+                    ? 'bg-sky-950/80 text-sky-300 border-sky-700/70'
+                    : 'bg-emerald-950/80 text-emerald-300 border-emerald-700/70';
+
+                  const transBadgeClass =
+                    cw.predictedTransition === 'STRENGTHENING'
+                      ? 'text-rose-300'
+                      : cw.predictedTransition === 'WEAKENING'
+                      ? 'text-cyan-300'
+                      : 'text-amber-200';
+
+                  return (
+                    <div
+                      key={`cand-${cw.horizon}`}
+                      className="bg-slate-950/85 border border-teal-900/60 rounded px-2 py-1.5 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-teal-300 font-bold">
+                          +{cw.horizon} • {formatTimeUtc(cw.targetTimestamp)}
+                        </span>
+                        <span className={`px-1.5 py-0.5 rounded text-[8px] border font-semibold ${skillBadgeClass}`}>
+                          {cw.historicalSkillLabel}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-slate-200">
+                        <span>
+                          Track: <strong>{formatCoords(cw.lat, cw.lon)}</strong>
+                          {cw.trackDiffVsProdKm != null && (
+                            <span className="text-slate-400 ml-1">(Δ{cw.trackDiffVsProdKm} km vs v3.2.0)</span>
+                          )}
+                        </span>
+                        <span>
+                          {cw.predictedPressureHpa != null ? `${cw.predictedPressureHpa} hPa` : 'P: N/A'}
+                        </span>
+                      </div>
+                      {cw.predictedWind1minKmh != null && (
+                        <div className="flex items-center justify-between text-[8.5px]">
+                          <span className="text-amber-200">
+                            Wind: <strong>{Math.round(cw.predictedWind1minKmh)} km/h</strong> ({Math.round(cw.predictedWind1minKmh / 1.852)} kt) •{' '}
+                            <strong className={isLimited ? 'text-amber-300' : 'text-white'}>{cw.predictedCategory}</strong>{' '}
+                            <span className={transBadgeClass}>({cw.predictedTransition || '—'})</span>
+                          </span>
+                          {cw.predictedWindQ10CalKmh != null && cw.predictedWindQ90CalKmh != null && (
+                            <span className="text-slate-400" title="Conformal calibrated 80% prediction interval">
+                              80% UI: [{Math.round(cw.predictedWindQ10CalKmh)}–{Math.round(cw.predictedWindQ90CalKmh)}]
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                <div className="bg-slate-950/75 border border-teal-900/40 rounded p-1.5 text-[8.5px] text-slate-400 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Candidate Model:</span>
+                    <span className="text-teal-300 font-semibold">{candForecast.candidateModelVersion}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Feature Schema:</span>
+                    <span className="text-slate-200">v{candForecast.schemaVersion} ({candForecast.featureCount} feat)</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Origin (t0):</span>
+                    <span className="text-slate-200">{formatTimeUtc(candForecast.forecastOrigin)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Env Source:</span>
+                    <span className="text-slate-200 text-right truncate max-w-[190px]" title={candForecast.environmentalSource || 'Open-Meteo GFS/IFS'}>
+                      {candForecast.environmentalSource || 'Open-Meteo GFS/IFS'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Env Cache Age:</span>
+                    <span className="text-slate-200">
+                      {candForecast.environmentalCacheAgeSeconds != null
+                        ? `${Math.round(candForecast.environmentalCacheAgeSeconds)}s`
+                        : 'Live fetch'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Env Missingness:</span>
+                    <span className={candForecast.environmentalAssessment?.missingCount > 0 ? 'text-amber-300' : 'text-emerald-300'}>
+                      {candForecast.environmentalStatus || candForecast.environmentalAssessment?.status || 'standby'} (
+                      {candForecast.environmentalAssessment?.missingCount ?? 0} missing /{' '}
+                      {candForecast.environmentalAssessment?.availableCount ?? 0} avail)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>OOD Warnings:</span>
+                    <span className={candForecast.environmentalAssessment?.oodCount > 0 ? 'text-amber-300 font-bold' : 'text-emerald-300'}>
+                      {candForecast.environmentalAssessment?.oodCount > 0
+                        ? `${candForecast.environmentalAssessment.oodCount} (${(candForecast.environmentalAssessment.oodFlags || []).map((f) => f.variable).join(', ')})`
+                        : 'None (In-Distribution)'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Generated:</span>
+                    <span className="text-slate-300">{formatTimeUtc(candForecast.predictionGeneratedAt)}</span>
+                  </div>
+                  <div className="text-amber-400/90 italic pt-0.5">
+                    * Candidate shadow output (not official guidance). Standalone RI alerts disabled; +72h category carries Limited historical skill.
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-[9.5px] text-slate-400 font-sans italic">
+                {candForecast.reason || 'Candidate shadow forecast standby.'}
+              </div>
+            )}
+          </div>
         </section>
       </div>
 

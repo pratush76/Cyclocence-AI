@@ -91,7 +91,15 @@ const HistoricalDataPage = () => {
     };
   }, [region, category]);
 
+  const currentYear = new Date().getFullYear();
+
   const filteredRecords = records.filter((record) => {
+    const recYear = Number(record.year);
+    if (yearRange === 'Last 10 Years' && !Number.isNaN(recYear)) {
+      if (recYear < currentYear - 10) return false;
+    } else if (yearRange === '2010 - 2020' && !Number.isNaN(recYear)) {
+      if (recYear < 2010 || recYear > 2020) return false;
+    }
     if (category && category !== 'All' && category !== 'All Categories') {
       if (record.categoryName !== category && record.categoryCode !== category) {
         return false;

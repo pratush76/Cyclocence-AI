@@ -24,11 +24,19 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-import cfgrib
 import httpx
 import numpy as np
 
 logger = logging.getLogger("cyclone_api.meteorology")
+
+def _import_cfgrib():
+    """Lazy-import cfgrib so missing or App-Control-blocked eccodes does not crash app startup."""
+    try:
+        import cfgrib  # type: ignore
+        return cfgrib
+    except (ImportError, OSError) as exc:
+        logger.warning(f"[Meteorology] cfgrib/eccodes unavailable ({exc}); GRIB parsing disabled")
+        return None
 
 # ═══════════════════════════════════════════════════════════════
 # CONFIGURATION
@@ -243,6 +251,9 @@ def _parse_grib_fields(grib_path: Path) -> list[dict]:
     Parse a GRIB2 file using cfgrib.
     Extracts 2D coordinate arrays, statistical metrics, and metadata for each level.
     """
+    cfgrib = _import_cfgrib()
+    if cfgrib is None:
+        return []
     results = []
     try:
         datasets = cfgrib.open_datasets(

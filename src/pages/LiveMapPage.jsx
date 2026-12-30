@@ -331,10 +331,10 @@ const LiveMapPage = () => {
           selectedCamera={selectedCamera}
         />
 
-        {/* 2.4 Real-Time Operational Active Cyclone Layer (NOAA NHC & IMD) */}
+        {/* 2.4 Real-Time Operational Active Cyclone Layer (Global Agencies + ML Forecasts) */}
         <ActiveCycloneLayer
           leafletMap={leafletMap}
-          defaultEnabled={false}
+          defaultEnabled={true}
           onFocusLocation={(loc) => {
             setSelectedLocation(loc);
           }}

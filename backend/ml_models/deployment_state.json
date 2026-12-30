@@ -1,0 +1,13 @@
+{
+  "active_production_version": "3.2.0",
+  "candidate_version": "8.0.0-candidate",
+  "promote_track": false,
+  "promote_intensity": false,
+  "promoted_track_horizons": [],
+  "promoted_intensity_horizons": [],
+  "shadow_enabled": true,
+  "requires_explicit_approval": true,
+  "approved_by": null,
+  "updated_at_utc": "2026-12-16T18:25:52+00:00",
+  "audit_log": []
+}

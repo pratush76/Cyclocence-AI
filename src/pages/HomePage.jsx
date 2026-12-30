@@ -48,7 +48,9 @@ const HomePage = () => {
           if (cyclonesRes) {
             setCyclonesData({
               status: cyclonesRes.status || 'UNAVAILABLE',
+              available: Boolean(cyclonesRes.available),
               count: typeof cyclonesRes.count === 'number' ? cyclonesRes.count : null,
+              disturbanceCount: typeof cyclonesRes.disturbanceCount === 'number' ? cyclonesRes.disturbanceCount : 0,
               cyclones: Array.isArray(cyclonesRes.cyclones) ? cyclonesRes.cyclones : [],
               source: cyclonesRes.source || null,
               updated_at: cyclonesRes.updated_at || '',
@@ -79,8 +81,10 @@ const HomePage = () => {
     };
 
     loadDashboardData();
+    const timer = setInterval(loadDashboardData, 60000);
     return () => {
       isCancelled = true;
+      clearInterval(timer);
     };
   }, []);
 
@@ -180,12 +184,14 @@ const HomePage = () => {
           </div>
           <div className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-body-md font-body-md text-on-surface-variant">Active Basins</p>
+              <p className="text-body-md font-body-md text-on-surface-variant">Global Coverage</p>
               <p className="text-label-bold font-label-bold text-primary mt-1">
-                Bay of Bengal<br />Arabian Sea
+                NHC • JTWC • IMD • JMA
               </p>
               <p className="text-[10px] font-label-mono text-on-surface-variant/80 mt-1">
-                North Indian Ocean
+                {cyclonesData.disturbanceCount > 0
+                  ? `${cyclonesData.disturbanceCount} Developing Invest(s)`
+                  : 'Global Official Warning Centers'}
               </p>
             </div>
             <span className="material-symbols-outlined text-primary-container text-3xl">radar</span>

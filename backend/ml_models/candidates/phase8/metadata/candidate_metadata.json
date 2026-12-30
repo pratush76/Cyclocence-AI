@@ -1,0 +1,22 @@
+{
+  "schema_version": "8.0.0",
+  "feature_count": 244,
+  "dataset_sha256": "c3f2f343cd5c5b401c07e919a3a33870255fde80e6c2654a264bce0e872462b5",
+  "random_seed": 42,
+  "trained_at_utc": "2026-12-16T17:56:55.953090+00:00",
+  "track_artifacts": [
+    "track_6h.joblib",
+    "track_12h.joblib",
+    "track_24h.joblib",
+    "track_48h.joblib",
+    "track_72h.joblib"
+  ],
+  "intensity_artifacts": [
+    "intensity_6h.joblib",
+    "intensity_12h.joblib",
+    "intensity_24h.joblib",
+    "intensity_48h.joblib",
+    "intensity_72h.joblib"
+  ],
+  "production_models_untouched": true
+}
